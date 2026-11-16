@@ -1,55 +1,57 @@
-import Link from "next/link";
+import { Flame } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 
 export default function Hero() {
   return (
     <section
-      className="relative min-h-[80vh] flex flex-col items-center justify-center overflow-hidden bg-slate-950 text-white"
+      className="
+        relative
+        h-[calc(100vh-4rem)]
+        w-full
+        bg-[url('/Smiling%20Woman%20at%20Akshaya%20Center.png')]
+        bg-cover
+        bg-center
+        bg-no-repeat
+        overflow-hidden
+      "
       aria-label="Hero"
     >
-      {/* Decorative background glow */}
-      <div className="absolute inset-0 z-0" aria-hidden="true">
-        <div className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full bg-indigo-600/20 blur-[120px]"></div>
-        <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] rounded-full bg-emerald-600/15 blur-[120px]"></div>
+      {/* Trending card - bottom right */}
+      <div className="absolute bottom-10 right-10 z-20 w-80">
+        <Card className="border-[#293e65]/20 shadow-lg">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-1">
+              <Flame className="size-4 text-black" />
+              Trending
+            </CardTitle>
+            <CardDescription>Aadhar services — enrolment, update, and verification.</CardDescription>
+          </CardHeader>
+        </Card>
       </div>
 
-      <div className="relative z-10 px-6 text-center max-w-3xl mx-auto">
-        <span className="inline-block px-4 py-1.5 rounded-full bg-indigo-500/20 border border-indigo-500/30 text-indigo-400 text-xs font-semibold uppercase tracking-widest mb-6">
-          Service-centric solutions
-        </span>
-        <h1 className="text-4xl md:text-6xl font-extrabold leading-tight mb-6 tracking-tight">
-          Expert services that <br className="hidden md:block" />
-          scale your business
-        </h1>
-        <p className="text-lg md:text-xl text-slate-400 mb-10 max-w-xl mx-auto leading-relaxed">
-          We deliver professional, results-driven services tailored to your
-          needs — from strategy to execution.
-        </p>
-        <div className="flex flex-col sm:flex-row gap-4 justify-center">
-          <Link
-            href="/services"
-            className="px-8 py-4 bg-white text-slate-950 font-semibold rounded-xl shadow-lg hover:bg-indigo-50 transition-all"
-          >
-            Explore Services
-          </Link>
-          <Link
-            href="/contact"
-            className="px-8 py-4 border border-white/20 text-white font-semibold rounded-xl hover:bg-white/10 transition-all"
-          >
-            Get a Free Quote
-          </Link>
+      {/* Left content - vertically centered, hook image + buttons at same left edge */}
+      <div className="absolute left-12 top-1/2 -translate-y-1/2 z-10 max-w-4xl flex flex-col items-start">
+        <img
+          src="/Bold%20Malayalam%20Message%20with%20Yellow%20Swoosh.png"
+          alt="Bold Malayalam Message with Yellow Swoosh"
+          className="w-full h-auto max-w-full"
+        />
+        <div className="mt-6 flex items-center gap-4 xl:ml-14">
+          <Button variant="default" size="lg" className="flex-shrink-0 flex items-center gap-2">
+            See all services
+            <span className="text-sm">→</span>
+          </Button>
+          <Button variant="outline" size="lg" className="flex-shrink-0 flex items-center gap-2">
+            See status of service
+            <span className="text-sm">→</span>
+          </Button>
         </div>
-      </div>
-
-      {/* Scroll indicator */}
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 animate-bounce" aria-hidden="true">
-        <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M19 14l-7 7m0 0l-7-7m7 7V3"
-          />
-        </svg>
       </div>
     </section>
   );

@@ -1,3 +1,4 @@
+import Header from "@/components/Header";
 import Hero from "@/components/Hero";
 import ServiceCard from "@/components/ServiceCard";
 
@@ -27,6 +28,7 @@ const services = [
 export default function Home() {
   return (
     <main className="flex-1">
+      <Header />
       <Hero />
       <section className="py-20 px-6 max-w-7xl mx-auto">
         <div className="text-center mb-16">
