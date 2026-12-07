@@ -1,0 +1,133 @@
+/* ==========================================================================
+   AKSHAYA CENTRE — DESIGN SYSTEM TOKENS (Single Source of Truth)
+   All colours, typography, spacing, radii, shadows, and motion values
+   must be referenced from these CSS variables.
+   ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------------
+     1. COLOURS
+     ------------------------------------------------------------------------ */
+  /* Primary Blue Scale */
+  --color-primary-50: #eef5ff;   /* Section tint / hero background */
+  --color-primary-100: #dceafe;  /* Navbar, active accordion, logo pills */
+  --color-primary-200: #b9d5fd;
+  --color-primary-300: #8cb8fa;
+  --color-primary-400: #5a95f5;
+  --color-primary-500: #2f6feb;  /* Main brand blue: links, dots, icons, focus */
+  --color-primary-600: #1f57cc;  /* Hover */
+  --color-primary-700: #1a45a3;  /* Pressed */
+  --color-primary-800: #163a80;
+  --color-primary-900: #0e2350;
+
+  /* Brand Anchors */
+  --color-navy: #0b1a33;         /* Dark buttons, headings */
+  --color-navy-hover: #13284d;   /* Subtle lift/hover for navy */
+  --color-navy-active: #071224;  /* Pressed state for navy */
+  --color-accent: #12b5cb;       /* Teal accent: badge dots, highlights */
+
+  /* Neutrals */
+  --color-text: #0b1a33;
+  --color-text-muted: #6b7a90;   /* Second half of two-tone headings, descriptions */
+  --color-text-subtle: #98a3b3;
+  --color-border: #e3e9f2;
+  --color-border-strong: #cdd7e5;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f6f8fb;
+
+  /* Semantic */
+  --color-success: #16a34a;
+  --color-success-bg: #eaf7ee;
+  --color-warning: #d97706;
+  --color-warning-bg: #fef5e7;
+  --color-error: #dc2626;
+  --color-error-bg: #fdecec;
+  --color-info: #2f6feb;
+  --color-info-bg: #eef5ff;
+
+  /* Overlays */
+  --color-overlay: rgba(11, 26, 51, 0.56);
+  --color-overlay-strong: rgba(11, 26, 51, 0.72);
+  --color-surface-glass: rgba(255, 255, 255, 0.9);
+
+  /* ------------------------------------------------------------------------
+     2. TYPOGRAPHY
+     ------------------------------------------------------------------------ */
+  --font-display: var(--font-plus-jakarta), "Plus Jakarta Sans", "Manrope", system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-plus-jakarta), "Plus Jakarta Sans", "Manrope", system-ui, -apple-system, sans-serif;
+  --font-malayalam: var(--font-noto-malayalam), "Noto Sans Malayalam", sans-serif;
+
+  /* Type Scale (Desktop) */
+  --text-display: 4rem;          /* 64px */
+  --text-display-mobile: 2.5rem; /* 40px */
+  --text-h1: 3rem;               /* 48px */
+  --text-h1-mobile: 2.125rem;    /* 34px */
+  --text-h2: 2.5rem;             /* 40px */
+  --text-h2-mobile: 1.875rem;    /* 30px */
+  --text-h3: 1.75rem;            /* 28px */
+  --text-h3-mobile: 1.5rem;      /* 24px */
+  --text-h4: 1.375rem;           /* 22px */
+  --text-h4-mobile: 1.25rem;     /* 20px */
+  --text-h5: 1.125rem;           /* 18px */
+  --text-body-l: 1.125rem;       /* 18px */
+  --text-body: 1rem;             /* 16px */
+  --text-small: 0.875rem;        /* 14px */
+  --text-caption: 0.75rem;       /* 12px */
+  --text-overline: 0.8125rem;    /* 13px */
+
+  /* Line Heights & Tracking */
+  --leading-display: 1.1;
+  --leading-heading: 1.2;
+  --leading-body: 1.6;
+  --leading-snug: 1.4;
+  --tracking-tight: -0.02em;
+  --tracking-normal: 0em;
+  --tracking-wide: 0.01em;
+
+  /* ------------------------------------------------------------------------
+     3. SPACING SCALE
+     ------------------------------------------------------------------------ */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+  --space-32: 128px;
+
+  /* Layout */
+  --container-max-width: 1200px;
+  --container-padding-x: 24px;
+  --section-py-desktop: 96px;
+  --section-py-mobile: 64px;
+
+  /* ------------------------------------------------------------------------
+     4. RADII
+     ------------------------------------------------------------------------ */
+  --radius-sm: 8px;     /* Inputs, small chips */
+  --radius-md: 16px;    /* Cards */
+  --radius-lg: 24px;    /* Images, large cards */
+  --radius-pill: 999px; /* Buttons, badges, navbar */
+
+  /* ------------------------------------------------------------------------
+     5. SHADOWS (use sparingly)
+     ------------------------------------------------------------------------ */
+  --shadow-sm: 0 1px 2px rgba(11, 26, 51, 0.06);
+  --shadow-md: 0 8px 24px rgba(11, 26, 51, 0.08);
+
+  /* ------------------------------------------------------------------------
+     6. MOTION
+     ------------------------------------------------------------------------ */
+  --duration-fast: 200ms;
+  --duration-base: 300ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ------------------------------------------------------------------------
+     7. FOCUS RING
+     ------------------------------------------------------------------------ */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+}

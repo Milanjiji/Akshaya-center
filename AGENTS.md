@@ -19,6 +19,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 *(Design and other project rules to be added in future chats.)*
 
+### Design System (Source of Truth)
+- **Only when creating or editing pages, layouts, or UI components:** read `DESIGN_GUIDE.md` first (do **not** read `components/design-system/DesignSystemClient.tsx` unless adding a new showcase item—it is large).
+- Build every page strictly using tokens from `styles/tokens.css` and reusable components from `components/ui/` and `components/patterns/`. Never hard-code hex colours or pixel values.
+- If a needed component or variant does not exist yet, add it to the design system (`/design-system`) and `DESIGN_GUIDE.md` first, then use it.
+- **Do NOT read design system files** (`DESIGN_GUIDE.md`, `styles/tokens.css`, `/design-system`) when the task is unrelated to UI or pages (e.g., backend, APIs, database, config).
+
 
 # UI/UX DESIGN QUALITY RULES
 
@@ -62,18 +68,10 @@ Your responsibility is not just to make the code work. You must ensure the final
 - Reposition images and content intelligently.
 - Never simply shrink desktop layouts.
 
-## 6. Mandatory Visual QA
-After implementing any UI change:
-
-1. Start the development server.
-2. Open the actual website in a browser.
-3. Capture screenshots at desktop (1440px), tablet (768px), and mobile (390px).
-4. Inspect alignment, spacing, typography, overflow and overlapping.
-5. Compare the result against the supplied reference.
-6. Fix every obvious visual defect.
-7. Capture screenshots again after fixing.
-
-Never claim the UI is complete based only on successful compilation.
+## 6. Visual QA & Verification
+- The USER inspects the live website directly in their browser.
+- **NEVER spawn browser subagents or automated browser checks automatically**, as this burns user tokens. Only use browser tools if the user explicitly asks for automated visual testing.
+- Inspect alignment, spacing, typography, overflow, and overlapping in code.
 
 ## 7. Before Finishing
 Check:
@@ -87,5 +85,30 @@ Check:
 If something looks wrong, fix it before finishing.
 
 Quality is more important than speed.
+
+## 8. Critical Design Standards & Past Mistakes to Avoid (Always Check First)
+
+1. **The Container / "Card" Wrapper**
+   - **What you wanted:** Complete simplicity — no card box, no container borders, no shadows. Just the elements sitting directly on the canvas.
+   - **What I did wrong:** Defaulted to standard SaaS habits by placing everything inside an enclosed white card with an outer border, drop shadow, and a decorative top gradient bar.
+
+2. **The Background Color**
+   - **What you wanted:** A pure, 100% white background (`#FFFFFF`).
+   - **What I did wrong:** Used an off-white/tinted background (`#F1F9FB`) behind the card, which added unnecessary visual weight.
+
+3. **The Inputs ("The Forehead" Issue)**
+   - **What you wanted:** Clean, standard text inputs with simple placeholders (`placeholder="Email or username"` / `placeholder="Password"`), where text is vertically centered.
+   - **What I did wrong:** Over-engineered "Google-style" floating labels inside the inputs. This forced extra top padding and height, creating an awkward, empty gap above the placeholder text.
+
+4. **Border Radius Mismatch**
+   - **What you wanted:** Visual consistency — if buttons are capsules, the inputs should match with the same capsule curve.
+   - **What I did wrong:** Made the "Login" button a capsule pill (`rounded-full`), but left the inputs with standard squarish corners (`rounded-xl`), creating an uneven, mismatched shape hierarchy.
+
+5. **Token Efficiency**
+   - Do NOT run automated visual checks or subagents unprompted. The user checks the website directly.
+
+6. **No Obvious / Redundant Subtitles Under Titles**
+   - **What you wanted:** Strong, clean titles that speak for themselves (e.g., just `Citizen Enquiries`, `Center Settings`, `Admin Users`).
+   - **What I did wrong:** Added obvious filler subtitles and explanatory microcopy under headings (e.g., `"Manage accounts authorized to access the Kendra portal."`, `"Submissions from the website contact form. Directly edit status or notes."`). Never add these useless filler subtitles under titles.
 
 <!-- END:nextjs-agent-rules -->
