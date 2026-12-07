@@ -29,7 +29,6 @@ import { Heading, Text, TwoToneHeading } from "@/components/ui/Typography";
 import {
   AnnouncementCard,
   FeatureCard,
-  ImageCard,
   ServiceCard,
   StatBlock,
   TestimonialCard,
@@ -139,6 +138,7 @@ export function HomeClient() {
       <header className="ds-container pt-[var(--space-4)] sm:pt-[var(--space-6)]">
         <Navbar
           brandName={CENTRE_CONFIG.centreName}
+          brandSubtitle={CENTRE_CONFIG.centreSubtitle}
           items={navItems}
           ctaLabel={t.nav.cta}
           ctaHref="#book"
@@ -241,22 +241,6 @@ export function HomeClient() {
                   <span>{t.hero.callCta}</span>
                 </ButtonLink>
               </div>
-            </div>
-
-            {/* Hero Image Row (1–2 on mobile, 3 on desktop) */}
-            <div className="mt-[var(--space-8)] sm:mt-[var(--space-12)] grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2 lg:grid-cols-3 items-end">
-              <ImageCard alt={t.hero.imageAltPrimary} shape="rect" />
-              <ImageCard
-                alt={t.hero.imageAltSecondary}
-                shape="arch"
-                aspectClass="aspect-[4/3] sm:aspect-[4/4]"
-                className="hidden sm:block"
-              />
-              <ImageCard
-                alt={t.hero.imageAltTertiary}
-                shape="circle"
-                className="hidden lg:block"
-              />
             </div>
           </div>
         </section>
@@ -737,10 +721,10 @@ export function HomeClient() {
               className="pointer-events-none absolute inset-0 bg-[var(--color-overlay)]"
             />
             <div className="relative z-10 mx-auto max-w-2xl text-center space-y-[var(--space-4)]">
-              <Heading as="h2" variant="h2" className="text-surface">
+              <Heading as="h2" variant="h2" tone="inverted">
                 {t.ctaBanner.heading}
               </Heading>
-              <Text variant="body" className="text-primary-100">
+              <Text variant="body" tone="inverted-muted">
                 {t.ctaBanner.subtext}
               </Text>
               <div className="pt-[var(--space-2)]">
@@ -757,6 +741,7 @@ export function HomeClient() {
       <div className="ds-container pb-[var(--space-8)]">
         <Footer
           brandName={CENTRE_CONFIG.centreName}
+          brandSubtitle={CENTRE_CONFIG.centreSubtitle}
           description={t.footer.description}
           groups={[
             {

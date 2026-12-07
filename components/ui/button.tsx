@@ -148,7 +148,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           !loading && (icon ?? <ArrowRight size={arrowSize} aria-hidden="true" />)
         ) : (
           <>
-            <span>{children}</span>
+            {children}
             {variant === "primary" && (
               <span
                 aria-hidden="true"
@@ -230,7 +230,7 @@ export function ButtonLink({
         icon ?? <ArrowRight size={arrowSize} aria-hidden="true" />
       ) : (
         <>
-          <span>{children}</span>
+          {children}
           {variant === "primary" && (
             <span
               aria-hidden="true"

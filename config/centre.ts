@@ -11,8 +11,9 @@ export interface OpeningScheduleDay {
 }
 
 export const CENTRE_CONFIG = {
-  centreName: "{{CENTRE_NAME}}",
-  location: "{{LOCATION}}",
+  centreName: "Akshaya Center",
+  centreSubtitle: "Nallumukk",
+  location: "Nallumukk",
   address: "{{ADDRESS}}",
   landmark: "{{LANDMARK}}",
   phone: "{{PHONE}}",
@@ -23,26 +24,26 @@ export const CENTRE_CONFIG = {
   emailHref: "mailto:{{EMAIL}}",
   mapUrl: "{{MAP_URL}}",
   mapEmbedUrl: "https://maps.google.com/maps?q=Kerala&t=&z=13&ie=UTF8&iwloc=&output=embed",
-  hoursDisplay: "{{HOURS}}",
+  hoursDisplay: "Mon–Sat, 9:00 AM – 5:00 PM",
   stats: {
-    years: "{{YEARS}}",
-    customers: "{{CUSTOMERS}}",
-    services: "{{SERVICES}}",
+    years: "5",
+    customers: "5,000",
+    services: "100",
     rating: "{{RATING}}",
   },
   googleReviewsUrl: "https://www.google.com/maps",
   /**
    * Used to compute live Open / Closed status.
-   * Default: Mon–Sat 09:30–17:30, Sunday closed.
+   * Mon–Sat 09:00–17:00, Sunday closed.
    */
   schedule: [
     { dayIndex: 0, open: "00:00", close: "00:00", isClosed: true },
-    { dayIndex: 1, open: "09:30", close: "17:30" },
-    { dayIndex: 2, open: "09:30", close: "17:30" },
-    { dayIndex: 3, open: "09:30", close: "17:30" },
-    { dayIndex: 4, open: "09:30", close: "17:30" },
-    { dayIndex: 5, open: "09:30", close: "17:30" },
-    { dayIndex: 6, open: "09:30", close: "17:30" },
+    { dayIndex: 1, open: "09:00", close: "17:00" },
+    { dayIndex: 2, open: "09:00", close: "17:00" },
+    { dayIndex: 3, open: "09:00", close: "17:00" },
+    { dayIndex: 4, open: "09:00", close: "17:00" },
+    { dayIndex: 5, open: "09:00", close: "17:00" },
+    { dayIndex: 6, open: "09:00", close: "17:00" },
   ] as OpeningScheduleDay[],
 } as const;
 

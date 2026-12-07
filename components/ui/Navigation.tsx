@@ -23,6 +23,7 @@ export interface NavItem {
 
 export interface NavbarProps {
   brandName?: string;
+  brandSubtitle?: string;
   items?: NavItem[];
   ctaLabel?: string;
   ctaHref?: string;
@@ -51,6 +52,7 @@ const DEFAULT_NAV_ITEMS: NavItem[] = [
 
 export function Navbar({
   brandName = "Akshaya Centre",
+  brandSubtitle,
   items = DEFAULT_NAV_ITEMS,
   ctaLabel = "Button Label",
   ctaHref,
@@ -90,28 +92,35 @@ export function Navbar({
       <nav
         ref={navRef}
         aria-label="Primary navigation"
-        className="flex items-center justify-between rounded-pill bg-primary-100 px-3 py-2 sm:px-4"
+        className="flex items-center justify-between gap-2 rounded-pill bg-primary-100 px-3 py-2 sm:px-4 min-w-0"
       >
         {/* Left: Logo in rounded square + bold wordmark */}
         <a
           href="#"
-          className="flex min-h-12 items-center gap-2.5 rounded-pill px-1.5 py-1 text-navy"
+          className="flex min-h-12 shrink-0 items-center gap-2.5 rounded-pill px-1.5 py-1 text-navy"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-primary-500 text-surface">
             <Building2 size={18} aria-hidden="true" />
           </span>
-          <span className="ds-h5 font-bold tracking-tight truncate max-w-[160px] sm:max-w-none">
-            {brandName}
+          <span className="flex flex-col leading-tight min-w-0">
+            <span className="ds-h5 font-bold tracking-tight truncate max-w-[160px] sm:max-w-none">
+              {brandName}
+            </span>
+            {brandSubtitle && (
+              <span className="ds-caption text-text-muted truncate">
+                {brandSubtitle}
+              </span>
+            )}
           </span>
         </a>
 
         {/* Centre: Desktop links */}
-        <ul className="hidden lg:flex items-center gap-1">
+        <ul className="hidden lg:flex flex-1 min-w-0 items-center justify-center gap-0.5 xl:gap-1">
           {items.map((item, idx) => {
             const hasChildren = Boolean(item.children?.length);
             const isOpen = dropdownOpen === `${item.label}-${idx}`;
             return (
-              <li key={`${item.label}-${idx}`} className="relative">
+              <li key={`${item.label}-${idx}`} className="relative shrink-0">
                 {hasChildren ? (
                   <>
                     <button
@@ -121,7 +130,7 @@ export function Navbar({
                       onClick={() =>
                         setDropdownOpen(isOpen ? null : `${item.label}-${idx}`)
                       }
-                      className="inline-flex min-h-10 items-center gap-1 rounded-pill px-3.5 py-2 ds-small font-medium text-navy transition-colors hover:bg-surface/60 cursor-pointer"
+                      className="inline-flex min-h-10 items-center gap-1 rounded-pill px-2.5 xl:px-3.5 py-2 ds-small font-medium text-navy transition-colors hover:bg-surface/60 cursor-pointer whitespace-nowrap"
                     >
                       <span>{item.label}</span>
                       <ChevronDown
@@ -155,7 +164,7 @@ export function Navbar({
                 ) : (
                   <a
                     href={item.href}
-                    className="inline-flex min-h-10 items-center rounded-pill px-3.5 py-2 ds-small font-medium text-navy transition-colors hover:bg-surface/60"
+                    className="inline-flex min-h-10 items-center rounded-pill px-2.5 xl:px-3.5 py-2 ds-small font-medium text-navy transition-colors hover:bg-surface/60 whitespace-nowrap"
                   >
                     {item.label}
                   </a>
@@ -166,7 +175,7 @@ export function Navbar({
         </ul>
 
         {/* Right: Language toggle + CTA (desktop) + Hamburger (mobile) */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {languageToggleLabel && onToggleLocale && (
             <button
               type="button"
@@ -529,6 +538,7 @@ export interface FooterLinkGroup {
 
 export interface FooterProps {
   brandName?: string;
+  brandSubtitle?: string;
   description?: string;
   groups?: FooterLinkGroup[];
   contactTitle?: string;
@@ -563,6 +573,7 @@ const DEFAULT_FOOTER_GROUPS: FooterLinkGroup[] = [
 
 export function Footer({
   brandName = "Akshaya Centre",
+  brandSubtitle,
   description = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore.",
   groups = DEFAULT_FOOTER_GROUPS,
   contactTitle,
@@ -587,10 +598,15 @@ export function Footer({
       <div className="grid grid-cols-1 gap-[var(--space-6)] md:grid-cols-4 md:gap-[var(--space-8)]">
         <div className="space-y-[var(--space-4)]">
           <div className="flex items-center gap-2.5 text-navy">
-            <span className="flex h-9 w-9 items-center justify-center rounded-sm bg-primary-500 text-surface">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-primary-500 text-surface">
               <Building2 size={18} aria-hidden="true" />
             </span>
-            <span className="ds-h5 font-bold">{brandName}</span>
+            <div className="flex flex-col leading-tight">
+              <span className="ds-h5 font-bold">{brandName}</span>
+              {brandSubtitle && (
+                <span className="ds-caption text-text-muted">{brandSubtitle}</span>
+              )}
+            </div>
           </div>
           <p className="ds-small text-text-muted max-w-sm">{description}</p>
           {languageToggleLabel && onToggleLocale && (
