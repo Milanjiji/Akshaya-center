@@ -112,3 +112,27 @@ export interface CustomerApplication {
 export interface AdminApplication extends CustomerApplication {
   internal_note: string;
 }
+
+export interface CenterSettings {
+  centreName: string;
+  centreSubtitle: string;
+  location: string;
+  address: string;
+  landmark: string;
+  phone: string;
+  phoneHref: string;
+  whatsapp: string;
+  whatsappHref: string;
+  email: string;
+  emailHref: string;
+  mapUrl: string;
+  mapEmbedUrl: string;
+  hoursDisplay: string;
+  stats: {
+    years: string;
+    customers: string;
+    services: string;
+    rating: string;
+  };
+  googleReviewsUrl: string;
+}

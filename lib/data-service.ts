@@ -1,12 +1,14 @@
 import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
+import { CENTRE_CONFIG } from "@/config/centre";
 import { createPublicAnonClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
 import type {
   AdminApplication,
   ApplicationDocument,
   Category,
+  CenterSettings,
   CustomerApplication,
   DbApplicationStatus,
   DocumentFormat,
@@ -74,6 +76,124 @@ function mapDocRow(row: Record<string, unknown>): RequiredDocument {
 /* --------------------------------------------------------------------------
    PUBLIC CACHED READS (tag: 'services')
    -------------------------------------------------------------------------- */
+
+function buildMapEmbedUrl(
+  explicitEmbed: string,
+  mapUrl: string,
+  address: string,
+  location: string
+): string {
+  if (explicitEmbed.trim()) return explicitEmbed.trim();
+
+  // Extract @lat,lng from full Google Maps URLs if present
+  const coordMatch = mapUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (coordMatch) {
+    return `https://maps.google.com/maps?q=${coordMatch[1]},${coordMatch[2]}&z=15&output=embed`;
+  }
+
+  const queryText = [address, location]
+    .map((s) => s.trim())
+    .filter((s) => s && !s.startsWith("{{"))
+    .join(", ");
+
+  if (queryText) {
+    return `https://maps.google.com/maps?q=${encodeURIComponent(queryText)}&z=15&output=embed`;
+  }
+
+  return CENTRE_CONFIG.mapEmbedUrl;
+}
+
+function getDefaultCenterSettings(): CenterSettings {
+  return {
+    centreName: CENTRE_CONFIG.centreName,
+    centreSubtitle: CENTRE_CONFIG.centreSubtitle,
+    location: CENTRE_CONFIG.location,
+    address: CENTRE_CONFIG.address,
+    landmark: CENTRE_CONFIG.landmark,
+    phone: CENTRE_CONFIG.phone,
+    phoneHref: CENTRE_CONFIG.phoneHref,
+    whatsapp: CENTRE_CONFIG.whatsapp,
+    whatsappHref: CENTRE_CONFIG.whatsappHref,
+    email: CENTRE_CONFIG.email,
+    emailHref: CENTRE_CONFIG.emailHref,
+    mapUrl: CENTRE_CONFIG.mapUrl,
+    mapEmbedUrl: CENTRE_CONFIG.mapEmbedUrl,
+    hoursDisplay: CENTRE_CONFIG.hoursDisplay,
+    stats: {
+      years: CENTRE_CONFIG.stats.years,
+      customers: CENTRE_CONFIG.stats.customers,
+      services: CENTRE_CONFIG.stats.services,
+      rating: CENTRE_CONFIG.stats.rating,
+    },
+    googleReviewsUrl: CENTRE_CONFIG.googleReviewsUrl,
+  };
+}
+
+export async function getCenterSettings(): Promise<CenterSettings> {
+  "use cache";
+  cacheTag("settings");
+  cacheLife("minutes");
+
+  const fallback = getDefaultCenterSettings();
+  try {
+    const supabase = createPublicAnonClient();
+    const { data, error } = await supabase
+      .from("center_settings")
+      .select("*")
+      .eq("id", 1)
+      .maybeSingle();
+
+    if (error || !data) return fallback;
+
+    const phone = String(data.phone || "").trim() || fallback.phone;
+    const whatsappRaw = String(data.whatsapp || "").trim();
+    const whatsappDigits = whatsappRaw.replace(/\D/g, "");
+    const whatsapp = whatsappRaw || fallback.whatsapp;
+    const email = String(data.email || "").trim() || fallback.email;
+    const address = String(data.address || "").trim() || fallback.address;
+    const location = String(data.location || "").trim() || fallback.location;
+    const mapUrl = String(data.map_url || "").trim() || fallback.mapUrl;
+
+    return {
+      centreName: String(data.centre_name || "").trim() || fallback.centreName,
+      centreSubtitle:
+        String(data.centre_subtitle || "").trim() || fallback.centreSubtitle,
+      location,
+      address,
+      landmark: String(data.landmark || "").trim() || fallback.landmark,
+      phone,
+      phoneHref: phone && !phone.startsWith("{{") ? `tel:${phone.replace(/\s+/g, "")}` : fallback.phoneHref,
+      whatsapp,
+      whatsappHref: whatsappDigits
+        ? `https://wa.me/${whatsappDigits.startsWith("91") ? whatsappDigits : `91${whatsappDigits}`}`
+        : fallback.whatsappHref,
+      email,
+      emailHref: email && !email.startsWith("{{") ? `mailto:${email}` : fallback.emailHref,
+      mapUrl,
+      mapEmbedUrl: buildMapEmbedUrl(
+        String(data.map_embed_url || ""),
+        mapUrl,
+        address,
+        location
+      ),
+      hoursDisplay:
+        String(data.hours_display || "").trim() || fallback.hoursDisplay,
+      stats: {
+        years: String(data.years_serving || "").trim() || fallback.stats.years,
+        customers:
+          String(data.customers_helped || "").trim() || fallback.stats.customers,
+        services:
+          String(data.services_count || "").trim() || fallback.stats.services,
+        rating: String(data.google_rating || "").trim() || fallback.stats.rating,
+      },
+      googleReviewsUrl:
+        String(data.google_reviews_url || "").trim() ||
+        fallback.googleReviewsUrl,
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 export async function getCategories(): Promise<Category[]> {
   "use cache";

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CENTRE_CONFIG } from "@/config/centre";
 import { getCurrentUserWithProfile } from "@/lib/auth/session.server";
-import { getMyApplications } from "@/lib/data-service";
+import { getCenterSettings, getMyApplications } from "@/lib/data-service";
 import { AccountClient } from "@/components/auth/AccountClient";
 
 export const metadata: Metadata = {
@@ -17,8 +17,17 @@ async function AccountLoader() {
   if (!profile) {
     redirect("/login?next=/account");
   }
-  const applications = await getMyApplications();
-  return <AccountClient profile={profile} applications={applications} />;
+  const [applications, settings] = await Promise.all([
+    getMyApplications(),
+    getCenterSettings(),
+  ]);
+  return (
+    <AccountClient
+      profile={profile}
+      applications={applications}
+      settings={settings}
+    />
+  );
 }
 
 export default function AccountPage() {

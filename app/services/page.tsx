@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { CENTRE_CONFIG } from "@/config/centre";
-import { getCategories, getServices } from "@/lib/data-service";
+import { getCategories, getCenterSettings, getServices } from "@/lib/data-service";
 import { ServicesListClient } from "@/components/services/ServicesListClient";
 import { NavbarAuthSlot } from "@/components/auth/NavbarAuthSlot";
 
@@ -14,10 +14,12 @@ async function ServicesSearchSync({
   searchParams,
   categories,
   services,
+  settings,
 }: {
   searchParams: Promise<{ category?: string }>;
   categories: Awaited<ReturnType<typeof getCategories>>;
   services: Awaited<ReturnType<typeof getServices>>;
+  settings: Awaited<ReturnType<typeof getCenterSettings>>;
 }) {
   const { category } = await searchParams;
   return (
@@ -26,6 +28,7 @@ async function ServicesSearchSync({
       categories={categories}
       services={services}
       initialCategorySlug={category || "all"}
+      settings={settings}
     />
   );
 }
@@ -35,9 +38,10 @@ export default async function ServicesPage({
 }: {
   searchParams: Promise<{ category?: string }>;
 }) {
-  const [categories, services] = await Promise.all([
+  const [categories, services, settings] = await Promise.all([
     getCategories(),
     getServices(),
+    getCenterSettings(),
   ]);
 
   return (
@@ -47,6 +51,7 @@ export default async function ServicesPage({
           authSlot={<NavbarAuthSlot />}
           categories={categories}
           services={services}
+          settings={settings}
         />
       }
     >
@@ -54,6 +59,7 @@ export default async function ServicesPage({
         searchParams={searchParams}
         categories={categories}
         services={services}
+        settings={settings}
       />
     </Suspense>
   );

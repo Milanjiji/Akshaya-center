@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CENTRE_CONFIG } from "@/config/centre";
 import { getCurrentUserWithProfile, sanitizeNextPath } from "@/lib/auth/session.server";
+import { getCenterSettings } from "@/lib/data-service";
 import { LoginClient } from "@/components/auth/LoginClient";
 
 export const metadata: Metadata = {
@@ -20,9 +21,9 @@ async function LoginGate({
   if (user) {
     redirect(user.role === "admin" ? "/admin" : "/account");
   }
-  const sp = await searchParams;
+  const [sp, settings] = await Promise.all([searchParams, getCenterSettings()]);
   const safeNext = sp.next ? sanitizeNextPath(sp.next, "") : undefined;
-  return <LoginClient nextPath={safeNext || undefined} />;
+  return <LoginClient nextPath={safeNext || undefined} settings={settings} />;
 }
 
 export default function LoginPage({

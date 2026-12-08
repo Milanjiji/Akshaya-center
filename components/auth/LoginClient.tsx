@@ -3,7 +3,9 @@
 import React, { useActionState, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { CENTRE_CONFIG } from "@/config/centre";
 import { Locale, TRANSLATIONS } from "@/config/translations";
+import type { CenterSettings } from "@/types/models";
 import { loginAction, type AuthActionState } from "@/app/actions/auth";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
@@ -11,7 +13,14 @@ import { Heading, Text } from "@/components/ui/Typography";
 import { PasswordInput, PhoneInput } from "@/components/ui/Input";
 import { Alert } from "@/components/ui/Feedback";
 
-export function LoginClient({ nextPath }: { nextPath?: string }) {
+export function LoginClient({
+  nextPath,
+  settings,
+}: {
+  nextPath?: string;
+  settings?: CenterSettings;
+}) {
+  const activeSettings = settings ?? CENTRE_CONFIG;
   const [locale, setLocale] = useState<Locale>("en");
   const t = TRANSLATIONS[locale];
   const isMl = locale === "ml";
@@ -78,7 +87,9 @@ export function LoginClient({ nextPath }: { nextPath?: string }) {
           />
 
           <Text variant="small" muted>
-            {t.auth.forgotPasswordHelp}
+            {isMl
+              ? `പാസ്‌വേഡ് മറന്നോ? കേന്ദ്രത്തിൽ സന്ദർശിക്കുകയോ ${activeSettings.phone} എന്ന നമ്പറിൽ വിളിക്കുകയോ ചെയ്യുക.`
+              : `Forgot your password? Visit the centre or call ${activeSettings.phone} for help.`}
           </Text>
 
           <Button

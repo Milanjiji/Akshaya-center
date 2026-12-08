@@ -82,7 +82,7 @@ export function Navbar({
   brandName = "Akshaya Centre",
   brandSubtitle,
   items = DEFAULT_NAV_ITEMS,
-  ctaLabel = "Button Label",
+  ctaLabel,
   ctaHref,
   onCtaClick,
   languageToggleLabel,
@@ -290,17 +290,19 @@ export function Navbar({
             </a>
           )}
 
-          <div className="hidden lg:block">
-            {ctaHref ? (
-              <ButtonLink variant="primary" size="sm" href={ctaHref}>
-                {ctaLabel}
-              </ButtonLink>
-            ) : (
-              <Button variant="primary" size="sm" onClick={onCtaClick}>
-                {ctaLabel}
-              </Button>
-            )}
-          </div>
+          {ctaLabel && (
+            <div className="hidden lg:block">
+              {ctaHref ? (
+                <ButtonLink variant="primary" size="sm" href={ctaHref}>
+                  {ctaLabel}
+                </ButtonLink>
+              ) : (
+                <Button variant="primary" size="sm" onClick={onCtaClick}>
+                  {ctaLabel}
+                </Button>
+              )}
+            </div>
+          )}
 
           <button
             type="button"
@@ -425,29 +427,30 @@ export function Navbar({
                 </div>
               )}
 
-              {ctaHref ? (
-                <ButtonLink
-                  variant="primary"
-                  size="md"
-                  href={ctaHref}
-                  onClick={() => setMobileOpen(false)}
-                  className="w-full justify-between"
-                >
-                  {ctaLabel}
-                </ButtonLink>
-              ) : (
-                <Button
-                  variant="primary"
-                  size="md"
-                  className="w-full justify-between"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onCtaClick?.();
-                  }}
-                >
-                  {ctaLabel}
-                </Button>
-              )}
+              {ctaLabel &&
+                (ctaHref ? (
+                  <ButtonLink
+                    variant="primary"
+                    size="md"
+                    href={ctaHref}
+                    onClick={() => setMobileOpen(false)}
+                    className="w-full justify-between"
+                  >
+                    {ctaLabel}
+                  </ButtonLink>
+                ) : (
+                  <Button
+                    variant="primary"
+                    size="md"
+                    className="w-full justify-between"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      onCtaClick?.();
+                    }}
+                  >
+                    {ctaLabel}
+                  </Button>
+                ))}
             </div>
           </div>
         </div>

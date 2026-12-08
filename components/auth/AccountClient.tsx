@@ -8,7 +8,7 @@ import { getRealFooterProps } from "@/config/footer";
 import { Locale, TRANSLATIONS } from "@/config/translations";
 import { logoutAction } from "@/app/actions/auth";
 import type { UserProfile } from "@/lib/auth/session.server";
-import type { CustomerApplication } from "@/types/models";
+import type { CenterSettings, CustomerApplication } from "@/types/models";
 import { maskIndianPhone } from "@/lib/auth/phone";
 import { formatIndiaDate, formatINR } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -21,10 +21,13 @@ import { Footer, MobileBottomBar, Navbar } from "@/components/ui/Navigation";
 export function AccountClient({
   profile,
   applications = [],
+  settings,
 }: {
   profile: UserProfile;
   applications?: CustomerApplication[];
+  settings?: CenterSettings;
 }) {
+  const activeSettings = settings ?? CENTRE_CONFIG;
   const [locale, setLocale] = useState<Locale>("en");
   const t = TRANSLATIONS[locale];
   const isMl = locale === "ml";
@@ -40,15 +43,13 @@ export function AccountClient({
     >
       <header className="ds-container pt-[var(--space-4)] sm:pt-[var(--space-6)]">
         <Navbar
-          brandName={CENTRE_CONFIG.centreName}
-          brandSubtitle={CENTRE_CONFIG.centreSubtitle}
+          brandName={activeSettings.centreName}
+          brandSubtitle={activeSettings.centreSubtitle}
           items={[
             { label: t.nav.links.home, href: "/" },
             { label: t.nav.links.services, href: "/services" },
             { label: t.nav.links.contact, href: "/#contact" },
           ]}
-          ctaLabel={t.nav.cta}
-          ctaHref="/#book"
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
           user={{ username: profile.username, role: profile.role }}
@@ -180,7 +181,7 @@ export function AccountClient({
 
       <div className="ds-container pb-[var(--space-8)]">
         <Footer
-          {...getRealFooterProps(t, { locale })}
+          {...getRealFooterProps(t, { locale, settings: activeSettings })}
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
         />
@@ -188,11 +189,11 @@ export function AccountClient({
 
       <MobileBottomBar
         callLabel={t.mobileBar.call}
-        callHref={CENTRE_CONFIG.phoneHref}
+        callHref={activeSettings.phoneHref}
         whatsappLabel={t.mobileBar.whatsapp}
-        whatsappHref={CENTRE_CONFIG.whatsappHref}
+        whatsappHref={activeSettings.whatsappHref}
         directionsLabel={t.mobileBar.directions}
-        directionsHref={CENTRE_CONFIG.mapUrl}
+        directionsHref={activeSettings.mapUrl}
       />
     </div>
   );

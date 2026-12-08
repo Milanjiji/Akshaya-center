@@ -8,7 +8,7 @@ import { getRealFooterProps } from "@/config/footer";
 import { Locale, TRANSLATIONS } from "@/config/translations";
 import { cn } from "@/lib/cn";
 import { formatINR } from "@/lib/format";
-import type { Category, Service } from "@/types/models";
+import type { Category, CenterSettings, Service } from "@/types/models";
 import { SectionBadge, StatusBadge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Heading, Text } from "@/components/ui/Typography";
@@ -27,12 +27,15 @@ export function ServiceDetailClient({
   category,
   authSlot,
   applySlot,
+  settings,
 }: {
   service: Service | null;
   category: Category | null;
   authSlot?: React.ReactNode;
   applySlot?: React.ReactNode;
+  settings?: CenterSettings;
 }) {
+  const activeSettings = settings ?? CENTRE_CONFIG;
   const [locale, setLocale] = useState<Locale>("en");
   const t = TRANSLATIONS[locale];
   const isMl = locale === "ml";
@@ -55,7 +58,6 @@ export function ServiceDetailClient({
   const navItems: NavItem[] = [
     { label: t.nav.links.home, href: "/" },
     { label: t.nav.links.services, href: "/services" },
-    { label: t.nav.links.book, href: "/#book" },
     { label: t.nav.links.contact, href: "/#contact" },
   ];
 
@@ -64,11 +66,9 @@ export function ServiceDetailClient({
       <div className="min-h-screen bg-surface pb-24 md:pb-0">
         <header className="ds-container pt-[var(--space-4)] sm:pt-[var(--space-6)]">
           <Navbar
-            brandName={CENTRE_CONFIG.centreName}
-            brandSubtitle={CENTRE_CONFIG.centreSubtitle}
+            brandName={activeSettings.centreName}
+            brandSubtitle={activeSettings.centreSubtitle}
             items={navItems}
-            ctaLabel={t.nav.cta}
-            ctaHref="/#book"
             languageToggleLabel={t.nav.languageToggle}
             onToggleLocale={toggleLocale}
             authSlot={authSlot}
@@ -88,7 +88,7 @@ export function ServiceDetailClient({
               <span>Browse all services</span>
               <ArrowRight size={16} aria-hidden="true" />
             </Link>
-            <ButtonLink variant="outline" href={CENTRE_CONFIG.phoneHref}>
+            <ButtonLink variant="outline" href={activeSettings.phoneHref}>
               <Phone size={16} aria-hidden="true" />
               <span>Call Now</span>
             </ButtonLink>
@@ -121,11 +121,9 @@ export function ServiceDetailClient({
     >
       <header className="ds-container pt-[var(--space-4)] sm:pt-[var(--space-6)]">
         <Navbar
-          brandName={CENTRE_CONFIG.centreName}
-          brandSubtitle={CENTRE_CONFIG.centreSubtitle}
+          brandName={activeSettings.centreName}
+          brandSubtitle={activeSettings.centreSubtitle}
           items={navItems}
-          ctaLabel={t.nav.cta}
-          ctaHref="#apply-form"
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
           authSlot={authSlot}
@@ -284,7 +282,7 @@ export function ServiceDetailClient({
 
       <div className="ds-container pb-[var(--space-8)]">
         <Footer
-          {...getRealFooterProps(t, { locale })}
+          {...getRealFooterProps(t, { locale, settings: activeSettings })}
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
         />
@@ -292,11 +290,11 @@ export function ServiceDetailClient({
 
       <MobileBottomBar
         callLabel={t.mobileBar.call}
-        callHref={CENTRE_CONFIG.phoneHref}
+        callHref={activeSettings.phoneHref}
         whatsappLabel={t.mobileBar.whatsapp}
-        whatsappHref={CENTRE_CONFIG.whatsappHref}
+        whatsappHref={activeSettings.whatsappHref}
         directionsLabel={t.mobileBar.directions}
-        directionsHref={CENTRE_CONFIG.mapUrl}
+        directionsHref={activeSettings.mapUrl}
       />
     </div>
   );

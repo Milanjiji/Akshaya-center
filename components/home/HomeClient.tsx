@@ -18,7 +18,7 @@ import {
 import { CENTRE_CONFIG } from "@/config/centre";
 import { getRealFooterProps } from "@/config/footer";
 import { Locale, TRANSLATIONS } from "@/config/translations";
-import type { Category, Service } from "@/types/models";
+import type { Category, CenterSettings, Service } from "@/types/models";
 import { getCategoryIcon } from "@/lib/service-icons";
 import { OpenStatusBadge } from "./OpenStatusBadge";
 import { cn } from "@/lib/cn";
@@ -61,12 +61,15 @@ export function HomeClient({
   categories = [],
   popularServices = [],
   allServices = [],
+  settings,
 }: {
   authSlot?: React.ReactNode;
   categories?: Category[];
   popularServices?: Service[];
   allServices?: Service[];
+  settings?: CenterSettings;
 }) {
+  const activeSettings = settings ?? CENTRE_CONFIG;
   const [locale, setLocale] = useState<Locale>("en");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
@@ -79,8 +82,6 @@ export function HomeClient({
   const navItems: NavItem[] = [
     { label: t.nav.links.home, href: "#top" },
     { label: t.nav.links.services, href: "/services" },
-    { label: t.nav.links.book, href: "#book" },
-    { label: t.nav.links.announcements, href: "#announcements" },
     { label: t.nav.links.about, href: "#why-us" },
     { label: t.nav.links.contact, href: "#contact" },
   ];
@@ -124,11 +125,9 @@ export function HomeClient({
       {/* 1. NAVBAR */}
       <header className="ds-container pt-[var(--space-4)] sm:pt-[var(--space-6)]">
         <Navbar
-          brandName={CENTRE_CONFIG.centreName}
-          brandSubtitle={CENTRE_CONFIG.centreSubtitle}
+          brandName={activeSettings.centreName}
+          brandSubtitle={activeSettings.centreSubtitle}
           items={navItems}
-          ctaLabel={t.nav.cta}
-          ctaHref="#book"
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
           openMenuLabel={t.nav.openMenu}
@@ -149,6 +148,7 @@ export function HomeClient({
                   openLabel={t.hero.openNow}
                   closedLabel={t.hero.closedNow}
                   todayLabel={t.hero.todayLabel}
+                  hoursDisplay={activeSettings.hoursDisplay}
                 />
               </div>
 
@@ -221,7 +221,7 @@ export function HomeClient({
                 <ButtonLink
                   variant="outline"
                   size="lg"
-                  href={CENTRE_CONFIG.phoneHref}
+                  href={activeSettings.phoneHref}
                   className="w-full sm:w-auto"
                 >
                   <Phone size={18} aria-hidden="true" />
@@ -240,7 +240,7 @@ export function HomeClient({
               <div className="min-w-0">
                 <div className="ds-caption text-text-muted">{t.quickInfo.hoursLabel}</div>
                 <div className="ds-small font-semibold text-navy break-words">
-                  {t.quickInfo.hoursValue}
+                  {activeSettings.hoursDisplay}
                 </div>
               </div>
             </div>
@@ -250,20 +250,20 @@ export function HomeClient({
               <div className="min-w-0">
                 <div className="ds-caption text-text-muted">{t.quickInfo.locationLabel}</div>
                 <div className="ds-small font-semibold text-navy break-words">
-                  {t.quickInfo.locationValue}
+                  {activeSettings.location}
                 </div>
               </div>
             </div>
 
             <a
-              href={CENTRE_CONFIG.phoneHref}
+              href={activeSettings.phoneHref}
               className="rounded-md border border-border bg-surface p-[var(--space-4)] flex items-start gap-3 hover:border-primary-300 hover:bg-primary-50/40 transition-colors"
             >
               <Phone size={20} className="text-primary-500 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0">
                 <div className="ds-caption text-text-muted">{t.quickInfo.phoneLabel}</div>
                 <div className="ds-small font-semibold text-primary-500 break-words">
-                  {t.quickInfo.phoneValue}
+                  {activeSettings.phone}
                 </div>
               </div>
             </a>
@@ -419,15 +419,23 @@ export function HomeClient({
             </div>
 
             <div className="grid grid-cols-2 gap-[var(--space-6)] rounded-lg border border-border bg-surface p-[var(--space-6)] sm:p-[var(--space-8)] lg:grid-cols-3">
-              {t.whyUs.stats.map((stat, idx) => (
-                <StatBlock
-                  key={idx}
-                  value={stat.value}
-                  title={stat.title}
-                  description={stat.description}
-                  className={idx === 2 ? "col-span-2 lg:col-span-1" : undefined}
-                />
-              ))}
+              {t.whyUs.stats.map((stat, idx) => {
+                const statValue =
+                  idx === 0
+                    ? `${activeSettings.stats.years}+`
+                    : idx === 1
+                    ? `${activeSettings.stats.customers}+`
+                    : `${activeSettings.stats.services}+`;
+                return (
+                  <StatBlock
+                    key={idx}
+                    value={statValue}
+                    title={stat.title}
+                    description={stat.description}
+                    className={idx === 2 ? "col-span-2 lg:col-span-1" : undefined}
+                  />
+                );
+              })}
             </div>
           </div>
         </section>
@@ -515,12 +523,18 @@ export function HomeClient({
               <Heading as="h2" variant="h2">
                 {t.testimonials.heading}
               </Heading>
-              <AvatarStack caption={t.testimonials.ratingCaption} />
+              <AvatarStack
+                caption={
+                  isMalayalam
+                    ? `ഗൂഗിളിൽ ${activeSettings.stats.rating} റേറ്റിംഗ്`
+                    : `Rated ${activeSettings.stats.rating} on Google`
+                }
+              />
             </div>
             <ButtonLink
               variant="outline-pill"
               size="sm"
-              href={CENTRE_CONFIG.googleReviewsUrl}
+              href={activeSettings.googleReviewsUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="self-start"
@@ -578,21 +592,21 @@ export function HomeClient({
               <dl className="space-y-[var(--space-4)]">
                 <div>
                   <dt className="ds-caption text-text-muted">{t.location.addressLabel}</dt>
-                  <dd className="ds-body font-medium text-text">{CENTRE_CONFIG.address}</dd>
+                  <dd className="ds-body font-medium text-text">{activeSettings.address}</dd>
                 </div>
                 <div>
                   <dt className="ds-caption text-text-muted">{t.location.landmarkLabel}</dt>
-                  <dd className="ds-body text-text">{CENTRE_CONFIG.landmark}</dd>
+                  <dd className="ds-body text-text">{activeSettings.landmark}</dd>
                 </div>
                 <div className="grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2">
                   <div>
                     <dt className="ds-caption text-text-muted">{t.location.phoneLabel}</dt>
                     <dd>
                       <a
-                        href={CENTRE_CONFIG.phoneHref}
+                        href={activeSettings.phoneHref}
                         className="inline-flex min-h-12 items-center ds-body font-semibold text-primary-500 hover:text-primary-600"
                       >
-                        {CENTRE_CONFIG.phone}
+                        {activeSettings.phone}
                       </a>
                     </dd>
                   </div>
@@ -600,12 +614,12 @@ export function HomeClient({
                     <dt className="ds-caption text-text-muted">{t.location.whatsappLabel}</dt>
                     <dd>
                       <a
-                        href={CENTRE_CONFIG.whatsappHref}
+                        href={activeSettings.whatsappHref}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex min-h-12 items-center ds-body font-semibold text-primary-500 hover:text-primary-600"
                       >
-                        {CENTRE_CONFIG.whatsapp}
+                        {activeSettings.whatsapp}
                       </a>
                     </dd>
                   </div>
@@ -614,10 +628,10 @@ export function HomeClient({
                   <dt className="ds-caption text-text-muted">{t.location.emailLabel}</dt>
                   <dd>
                     <a
-                      href={CENTRE_CONFIG.emailHref}
+                      href={activeSettings.emailHref}
                       className="inline-flex min-h-12 items-center ds-body text-primary-500 hover:text-primary-600"
                     >
-                      {CENTRE_CONFIG.email}
+                      {activeSettings.email}
                     </a>
                   </dd>
                 </div>
@@ -630,10 +644,12 @@ export function HomeClient({
                 </h3>
                 <table className="w-full text-left border-collapse">
                   <tbody>
-                    {t.location.hoursRows.map((row) => (
+                    {t.location.hoursRows.map((row, idx) => (
                       <tr key={row.days} className="border-b border-border last:border-b-0">
                         <td className="py-2.5 ds-small font-medium text-text">{row.days}</td>
-                        <td className="py-2.5 ds-small text-text-muted text-right">{row.time}</td>
+                        <td className="py-2.5 ds-small text-text-muted text-right">
+                          {idx === 0 ? activeSettings.hoursDisplay : row.time}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -644,7 +660,7 @@ export function HomeClient({
                 <ButtonLink
                   variant="primary"
                   size="md"
-                  href={CENTRE_CONFIG.mapUrl}
+                  href={activeSettings.mapUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full sm:w-auto justify-between sm:justify-center"
@@ -654,7 +670,7 @@ export function HomeClient({
                 <ButtonLink
                   variant="outline"
                   size="md"
-                  href={CENTRE_CONFIG.phoneHref}
+                  href={activeSettings.phoneHref}
                   className="w-full sm:w-auto"
                 >
                   <Phone size={16} aria-hidden="true" />
@@ -663,7 +679,7 @@ export function HomeClient({
                 <ButtonLink
                   variant="outline"
                   size="md"
-                  href={CENTRE_CONFIG.whatsappHref}
+                  href={activeSettings.whatsappHref}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full sm:w-auto"
@@ -679,8 +695,8 @@ export function HomeClient({
               <div className="h-full min-h-[320px] overflow-hidden rounded-lg border border-border bg-primary-50 flex flex-col items-center justify-center">
                 {mapLoaded ? (
                   <iframe
-                    title={`${CENTRE_CONFIG.centreName} Map`}
-                    src={CENTRE_CONFIG.mapEmbedUrl}
+                    title={`${activeSettings.centreName} Map`}
+                    src={activeSettings.mapEmbedUrl}
                     loading="lazy"
                     className="h-full min-h-[360px] w-full border-0"
                     referrerPolicy="no-referrer-when-downgrade"
@@ -722,7 +738,7 @@ export function HomeClient({
                 {t.ctaBanner.subtext}
               </Text>
               <div className="pt-[var(--space-2)]">
-                <ButtonLink variant="secondary" size="lg" href={CENTRE_CONFIG.phoneHref}>
+                <ButtonLink variant="secondary" size="lg" href={activeSettings.phoneHref}>
                   {t.ctaBanner.button}
                 </ButtonLink>
               </div>
@@ -734,7 +750,11 @@ export function HomeClient({
       {/* 14. FOOTER */}
       <div className="ds-container pb-[var(--space-8)]">
         <Footer
-          {...getRealFooterProps(t, { services: allServices, locale })}
+          {...getRealFooterProps(t, {
+            services: allServices,
+            locale,
+            settings: activeSettings,
+          })}
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
         />
@@ -743,11 +763,11 @@ export function HomeClient({
       {/* MOBILE STICKY BOTTOM ACTION BAR */}
       <MobileBottomBar
         callLabel={t.mobileBar.call}
-        callHref={CENTRE_CONFIG.phoneHref}
+        callHref={activeSettings.phoneHref}
         whatsappLabel={t.mobileBar.whatsapp}
-        whatsappHref={CENTRE_CONFIG.whatsappHref}
+        whatsappHref={activeSettings.whatsappHref}
         directionsLabel={t.mobileBar.directions}
-        directionsHref={CENTRE_CONFIG.mapUrl}
+        directionsHref={activeSettings.mapUrl}
       />
     </div>
   );

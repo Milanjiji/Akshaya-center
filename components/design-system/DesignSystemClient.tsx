@@ -479,7 +479,7 @@ export function DesignSystemClient() {
         <SectionTitle id="navigation" number="07" title="Navigation" />
         <div className="space-y-[var(--space-8)]">
           <ShowcaseBlock label="Navbar / Floating Pill (Desktop + Responsive Mobile Drawer)">
-            <Navbar />
+            <Navbar ctaLabel="Button Label" />
           </ShowcaseBlock>
 
           <div className="grid grid-cols-1 gap-[var(--space-6)] md:grid-cols-3">

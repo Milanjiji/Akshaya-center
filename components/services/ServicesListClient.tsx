@@ -8,7 +8,7 @@ import { CENTRE_CONFIG } from "@/config/centre";
 import { getRealFooterProps } from "@/config/footer";
 import { Locale, TRANSLATIONS } from "@/config/translations";
 import { cn } from "@/lib/cn";
-import type { Category, Service } from "@/types/models";
+import type { Category, CenterSettings, Service } from "@/types/models";
 import { formatINR } from "@/lib/format";
 import { getCategoryIcon } from "@/lib/service-icons";
 import { SectionBadge } from "@/components/ui/Badge";
@@ -29,12 +29,15 @@ export function ServicesListClient({
   categories = [],
   services = [],
   initialCategorySlug = "all",
+  settings,
 }: {
   authSlot?: React.ReactNode;
   categories?: Category[];
   services?: Service[];
   initialCategorySlug?: string;
+  settings?: CenterSettings;
 }) {
+  const activeSettings = settings ?? CENTRE_CONFIG;
   const router = useRouter();
   const [locale, setLocale] = useState<Locale>("en");
   const [query, setQuery] = useState("");
@@ -75,8 +78,6 @@ export function ServicesListClient({
   const navItems: NavItem[] = [
     { label: t.nav.links.home, href: "/" },
     { label: t.nav.links.services, href: "/services" },
-    { label: t.nav.links.book, href: "/#book" },
-    { label: t.nav.links.announcements, href: "/#announcements" },
     { label: t.nav.links.contact, href: "/#contact" },
   ];
 
@@ -105,11 +106,9 @@ export function ServicesListClient({
     >
       <header className="ds-container pt-[var(--space-4)] sm:pt-[var(--space-6)]">
         <Navbar
-          brandName={CENTRE_CONFIG.centreName}
-          brandSubtitle={CENTRE_CONFIG.centreSubtitle}
+          brandName={activeSettings.centreName}
+          brandSubtitle={activeSettings.centreSubtitle}
           items={navItems}
-          ctaLabel={t.nav.cta}
-          ctaHref="/#book"
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
           openMenuLabel={t.nav.openMenu}
@@ -167,7 +166,7 @@ export function ServicesListClient({
                 className="py-[var(--space-12)]"
               />
               <div className="mt-[var(--space-4)] flex justify-center">
-                <ButtonLink variant="primary" href={CENTRE_CONFIG.phoneHref}>
+                <ButtonLink variant="primary" href={activeSettings.phoneHref}>
                   <Phone size={16} aria-hidden="true" />
                   <span>{isMl ? "ഞങ്ങളെ വിളിക്കുക" : "Call us"}</span>
                 </ButtonLink>
@@ -234,7 +233,11 @@ export function ServicesListClient({
 
       <div className="ds-container pb-[var(--space-8)]">
         <Footer
-          {...getRealFooterProps(t, { services, locale })}
+          {...getRealFooterProps(t, {
+            services,
+            locale,
+            settings: activeSettings,
+          })}
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
         />
@@ -242,11 +245,11 @@ export function ServicesListClient({
 
       <MobileBottomBar
         callLabel={t.mobileBar.call}
-        callHref={CENTRE_CONFIG.phoneHref}
+        callHref={activeSettings.phoneHref}
         whatsappLabel={t.mobileBar.whatsapp}
-        whatsappHref={CENTRE_CONFIG.whatsappHref}
+        whatsappHref={activeSettings.whatsappHref}
         directionsLabel={t.mobileBar.directions}
-        directionsHref={CENTRE_CONFIG.mapUrl}
+        directionsHref={activeSettings.mapUrl}
       />
     </div>
   );

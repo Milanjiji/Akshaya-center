@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CENTRE_CONFIG } from "@/config/centre";
 import {
   getCategories,
+  getCenterSettings,
   getPopularServices,
   getServices,
 } from "@/lib/data-service";
@@ -19,27 +20,28 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [categories, popularServices, allServices] = await Promise.all([
+  const [categories, popularServices, allServices, settings] = await Promise.all([
     getCategories(),
     getPopularServices(),
     getServices(),
+    getCenterSettings(),
   ]);
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
-    name: CENTRE_CONFIG.centreName,
-    telephone: CENTRE_CONFIG.phone,
-    email: CENTRE_CONFIG.email,
+    name: settings.centreName,
+    telephone: settings.phone,
+    email: settings.email,
     address: {
       "@type": "PostalAddress",
-      streetAddress: CENTRE_CONFIG.address,
-      addressLocality: CENTRE_CONFIG.location,
+      streetAddress: settings.address,
+      addressLocality: settings.location,
       addressRegion: "Kerala",
       addressCountry: "IN",
     },
-    openingHours: CENTRE_CONFIG.hoursDisplay,
-    hasMap: CENTRE_CONFIG.mapUrl,
+    openingHours: settings.hoursDisplay,
+    hasMap: settings.mapUrl,
   };
 
   return (
@@ -53,6 +55,7 @@ export default async function HomePage() {
         categories={categories}
         popularServices={popularServices}
         allServices={allServices}
+        settings={settings}
       />
     </>
   );

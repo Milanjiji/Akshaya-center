@@ -1,12 +1,13 @@
 import { CENTRE_CONFIG } from "@/config/centre";
 import type { Locale, TranslationContent } from "@/config/translations";
-import type { Service } from "@/types/models";
+import type { CenterSettings, Service } from "@/types/models";
 import type { FooterProps } from "@/components/ui/Navigation";
 
 export function getRealFooterProps(
   t: TranslationContent,
-  options?: { services?: Service[]; locale?: Locale }
+  options?: { services?: Service[]; locale?: Locale; settings?: CenterSettings }
 ): Omit<FooterProps, "languageToggleLabel" | "onToggleLocale" | "className"> {
+  const activeSettings = options?.settings ?? CENTRE_CONFIG;
   const isMl = options?.locale === "ml";
   const dynamicServiceLinks =
     options?.services && options.services.length > 0
@@ -20,8 +21,8 @@ export function getRealFooterProps(
         }));
 
   return {
-    brandName: CENTRE_CONFIG.centreName,
-    brandSubtitle: CENTRE_CONFIG.centreSubtitle,
+    brandName: activeSettings.centreName,
+    brandSubtitle: activeSettings.centreSubtitle,
     description: t.footer.description,
     groups: [
       {
@@ -42,9 +43,9 @@ export function getRealFooterProps(
     ],
     contactTitle: t.footer.contactTitle,
     contactItems: [
-      { label: CENTRE_CONFIG.address },
-      { label: CENTRE_CONFIG.phone, href: CENTRE_CONFIG.phoneHref },
-      { label: CENTRE_CONFIG.hoursDisplay },
+      { label: activeSettings.address },
+      { label: activeSettings.phone, href: activeSettings.phoneHref },
+      { label: activeSettings.hoursDisplay },
     ],
     privacyLabel: t.footer.privacyLink,
     disclaimerLabel: t.footer.disclaimerLink,
