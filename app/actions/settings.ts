@@ -38,7 +38,12 @@ async function requireAdmin() {
 
 export async function saveCenterSettingsAction(
   input: SaveCenterSettingsInput
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{
+  ok: boolean;
+  error?: string;
+  resolvedMapUrl?: string;
+  resolvedMapEmbedUrl?: string;
+}> {
   try {
     await requireAdmin();
 
@@ -56,22 +61,34 @@ export async function saveCenterSettingsAction(
       return { ok: false, error: "Address is required." };
     }
 
-    const mapUrl = input.mapUrl.trim();
+    let mapUrl = input.mapUrl.trim();
     let mapEmbedUrl = extractMapEmbedSrc(input.mapEmbedUrl);
 
-    if (!mapEmbedUrl && mapUrl && isGoogleMapsShortLink(mapUrl)) {
+    if (mapUrl && isGoogleMapsShortLink(mapUrl)) {
       try {
         const res = await fetch(mapUrl, {
           method: "GET",
           redirect: "follow",
-          signal: AbortSignal.timeout(4000),
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          },
+          signal: AbortSignal.timeout(5000),
         });
-        const coords = extractCoordsFromGoogleMapsUrl(res.url);
-        if (coords) {
-          mapEmbedUrl = `https://maps.google.com/maps?q=${coords.lat},${coords.lng}&z=15&output=embed`;
+        if (
+          res.url.startsWith("https://www.google.com/maps") ||
+          res.url.startsWith("https://maps.google.com")
+        ) {
+          mapUrl = res.url;
+        }
+        if (!mapEmbedUrl) {
+          const coords = extractCoordsFromGoogleMapsUrl(res.url);
+          if (coords) {
+            mapEmbedUrl = `https://maps.google.com/maps?q=${coords.lat},${coords.lng}&z=15&output=embed`;
+          }
         }
       } catch {
-        // Ignore network/timeout errors; buildMapEmbedUrl will fall back to address
+        // Ignore network/timeout errors; keep original mapUrl and fall back to address for embed
       }
     }
 
@@ -118,7 +135,11 @@ export async function saveCenterSettingsAction(
     revalidatePath("/login");
     revalidatePath("/admin/settings");
 
-    return { ok: true };
+    return {
+      ok: true,
+      resolvedMapUrl: mapUrl,
+      resolvedMapEmbedUrl: mapEmbedUrl,
+    };
   } catch (err) {
     return {
       ok: false,

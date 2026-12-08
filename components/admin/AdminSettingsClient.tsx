@@ -75,6 +75,13 @@ export function AdminSettingsClient({
         return;
       }
 
+      if (result.resolvedMapUrl) {
+        setMapUrl(result.resolvedMapUrl);
+      }
+      if (result.resolvedMapEmbedUrl) {
+        setMapEmbedUrl(result.resolvedMapEmbedUrl);
+      }
+
       setSavedToast(true);
       window.setTimeout(() => setSavedToast(false), 3000);
       router.refresh();
