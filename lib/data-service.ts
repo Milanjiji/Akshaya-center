@@ -2,6 +2,7 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 import { CENTRE_CONFIG } from "@/config/centre";
+import { buildMapEmbedUrl } from "@/lib/maps";
 import { createPublicAnonClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -77,34 +78,6 @@ function mapDocRow(row: Record<string, unknown>): RequiredDocument {
    PUBLIC CACHED READS (tag: 'services')
    -------------------------------------------------------------------------- */
 
-function buildMapEmbedUrl(
-  explicitEmbed: string,
-  mapUrl: string,
-  address: string,
-  location: string
-): string {
-  if (explicitEmbed.trim()) return explicitEmbed.trim();
-
-  // Extract @lat,lng or !3dLAT!4dLNG from full Google Maps URLs if present
-  const coordMatch =
-    mapUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) ??
-    mapUrl.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
-  if (coordMatch) {
-    return `https://maps.google.com/maps?q=${coordMatch[1]},${coordMatch[2]}&z=15&output=embed`;
-  }
-
-  const queryText = [address, location]
-    .map((s) => s.trim())
-    .filter((s) => s && !s.startsWith("{{"))
-    .join(", ");
-
-  if (queryText) {
-    return `https://maps.google.com/maps?q=${encodeURIComponent(queryText)}&z=15&output=embed`;
-  }
-
-  return CENTRE_CONFIG.mapEmbedUrl;
-}
-
 function getDefaultCenterSettings(): CenterSettings {
   return {
     centreName: CENTRE_CONFIG.centreName,
@@ -176,7 +149,8 @@ export async function getCenterSettings(): Promise<CenterSettings> {
         String(data.map_embed_url || ""),
         mapUrl,
         address,
-        location
+        location,
+        fallback.mapEmbedUrl
       ),
       hoursDisplay:
         String(data.hours_display || "").trim() || fallback.hoursDisplay,

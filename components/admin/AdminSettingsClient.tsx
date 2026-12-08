@@ -189,18 +189,24 @@ export function AdminSettingsClient({
               />
               <Text variant="caption" muted>
                 Used for all &ldquo;Get Directions&rdquo; buttons. Short share
-                links (maps.app.goo.gl) work for buttons, while the embedded
-                map automatically uses full Google Maps coordinates or your
-                Address above.
+                links (maps.app.goo.gl) are automatically resolved to exact pin
+                coordinates on save.
               </Text>
             </div>
-            <Input
-              label="Google Maps Embed URL (Optional)"
-              type="url"
-              value={mapEmbedUrl}
-              onChange={(e) => setMapEmbedUrl(e.target.value)}
-              placeholder="Leave blank to auto-generate from Address / Coordinates"
-            />
+            <div className="space-y-1.5">
+              <Input
+                label="Google Maps Embed URL or <iframe> Code (Optional)"
+                type="text"
+                value={mapEmbedUrl}
+                onChange={(e) => setMapEmbedUrl(e.target.value)}
+                placeholder="Paste embed URL or full <iframe src=...></iframe> code"
+              />
+              <Text variant="caption" muted>
+                Supports both direct embed URLs and full Google Maps{" "}
+                <code>&lt;iframe&gt;</code> embed snippets. Leave blank to
+                auto-generate from your Share Link or Address.
+              </Text>
+            </div>
           </section>
 
           {/* Highlights & Reviews */}

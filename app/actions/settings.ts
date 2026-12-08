@@ -3,6 +3,11 @@
 import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserWithProfile } from "@/lib/auth/session.server";
+import {
+  extractCoordsFromGoogleMapsUrl,
+  extractMapEmbedSrc,
+  isGoogleMapsShortLink,
+} from "@/lib/maps";
 
 export interface SaveCenterSettingsInput {
   centreName: string;
@@ -51,6 +56,25 @@ export async function saveCenterSettingsAction(
       return { ok: false, error: "Address is required." };
     }
 
+    const mapUrl = input.mapUrl.trim();
+    let mapEmbedUrl = extractMapEmbedSrc(input.mapEmbedUrl);
+
+    if (!mapEmbedUrl && mapUrl && isGoogleMapsShortLink(mapUrl)) {
+      try {
+        const res = await fetch(mapUrl, {
+          method: "GET",
+          redirect: "follow",
+          signal: AbortSignal.timeout(4000),
+        });
+        const coords = extractCoordsFromGoogleMapsUrl(res.url);
+        if (coords) {
+          mapEmbedUrl = `https://maps.google.com/maps?q=${coords.lat},${coords.lng}&z=15&output=embed`;
+        }
+      } catch {
+        // Ignore network/timeout errors; buildMapEmbedUrl will fall back to address
+      }
+    }
+
     const supabase = await createClient();
     const { error } = await supabase.from("center_settings").upsert(
       {
@@ -63,8 +87,8 @@ export async function saveCenterSettingsAction(
         phone,
         whatsapp: input.whatsapp.trim() || phone,
         email: input.email.trim(),
-        map_url: input.mapUrl.trim(),
-        map_embed_url: input.mapEmbedUrl.trim(),
+        map_url: mapUrl,
+        map_embed_url: mapEmbedUrl,
         hours_display: input.hoursDisplay.trim() || "Mon–Sat, 9:00 AM – 5:00 PM",
         years_serving: input.years.trim() || "5",
         customers_helped: input.customers.trim() || "5,000",
