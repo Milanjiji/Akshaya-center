@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import {
+  ApplicationStatusBadge,
   CounterBadge,
   SectionBadge,
   StatusBadge,
@@ -446,12 +447,20 @@ export function DesignSystemClient() {
             </div>
           </ShowcaseBlock>
 
-          <ShowcaseBlock label="Badge / Status (Semantic)">
+          <ShowcaseBlock label="Badge / Status (Semantic & Application)">
             <div className="flex flex-wrap gap-2">
               <StatusBadge variant="success">Approved</StatusBadge>
               <StatusBadge variant="warning">Pending</StatusBadge>
               <StatusBadge variant="error">Rejected</StatusBadge>
               <StatusBadge variant="info">In Review</StatusBadge>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <ApplicationStatusBadge status="Submitted" />
+              <ApplicationStatusBadge status="Under Review" />
+              <ApplicationStatusBadge status="Documents Needed" />
+              <ApplicationStatusBadge status="Processing" />
+              <ApplicationStatusBadge status="Completed" />
+              <ApplicationStatusBadge status="Rejected" />
             </div>
           </ShowcaseBlock>
 

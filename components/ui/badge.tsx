@@ -34,7 +34,13 @@ export function SectionBadge({
   );
 }
 
-export type StatusVariant = "success" | "warning" | "error" | "info";
+export type StatusVariant =
+  | "success"
+  | "warning"
+  | "error"
+  | "info"
+  | "primary"
+  | "accent";
 
 export interface StatusBadgeProps {
   variant?: StatusVariant;
@@ -60,7 +66,49 @@ const STATUS_STYLES: Record<StatusVariant, { badge: string; dot: string }> = {
     badge: "bg-info-bg text-info",
     dot: "bg-info",
   },
+  primary: {
+    badge: "bg-primary-100 text-primary-700",
+    dot: "bg-primary-500",
+  },
+  accent: {
+    badge: "bg-accent/15 text-primary-800",
+    dot: "bg-accent",
+  },
 };
+
+export type ApplicationStatus =
+  | "Submitted"
+  | "Under Review"
+  | "Documents Needed"
+  | "Processing"
+  | "Completed"
+  | "Rejected";
+
+const APPLICATION_STATUS_VARIANT: Record<ApplicationStatus, StatusVariant> = {
+  Submitted: "info",
+  "Under Review": "primary",
+  "Documents Needed": "warning",
+  Processing: "accent",
+  Completed: "success",
+  Rejected: "error",
+};
+
+/**
+ * Consistent application status badge mapped once in the design system.
+ */
+export function ApplicationStatusBadge({
+  status,
+  className,
+}: {
+  status: ApplicationStatus;
+  className?: string;
+}) {
+  return (
+    <StatusBadge variant={APPLICATION_STATUS_VARIANT[status]} className={className}>
+      {status}
+    </StatusBadge>
+  );
+}
 
 /**
  * Semantic status pill badge (Approved, Pending, Rejected, In Review).

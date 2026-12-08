@@ -34,7 +34,7 @@ All colours, fonts, spacing, radii, shadows, and motion timings are defined in `
 
 ### Core UI (`components/ui/`)
 - **`Button.tsx`** — `Button`, `ButtonLink`: Variants `primary` (navy pill + white arrow circle), `secondary`, `outline`, `ghost`, `icon`, `outline-pill`. Sizes `sm`, `md`, `lg`. Supports `loading`, `disabled`. Use one `primary` CTA per section.
-- **`Badge.tsx`** — `SectionBadge` (dot + label above headings), `StatusBadge` (`success`, `warning`, `error`, `info`), `CounterBadge`.
+- **`Badge.tsx`** — `SectionBadge` (dot + label above headings), `StatusBadge` (`success`, `warning`, `error`, `info`, `primary`, `accent`), `ApplicationStatusBadge` (`Submitted`, `Under Review`, `Documents Needed`, `Processing`, `Completed`, `Rejected`), `CounterBadge`.
 - **`Typography.tsx`** — `Heading`, `TwoToneHeading` (dark primary + muted continuation), `Text` (supports `malayalam` prop).
 - **`Card.tsx`** — `ServiceCard`, `FeatureCard`, `StatBlock`, `ImageCard` (`rect`, `circle`, `arch`), `ProjectCard` (hover `"View"` button), `VideoCard` (centred play button), `TestimonialCard`, `FeeCard`, `InfoCard`, `AnnouncementCard`.
 
@@ -42,7 +42,7 @@ All colours, fonts, spacing, radii, shadows, and motion timings are defined in `
 - `FormField`, `Input`, `PhoneInput` (`+91` prefix), `PasswordInput` (show/hide), `Textarea`, `Select`, `SearchableSelect`, `Checkbox`, `Radio`, `ToggleSwitch`, `FileUpload`, `OtpInput` (6-box), `SearchBar` (pill). Always place labels above inputs—never use floating labels.
 
 ### Navigation (`components/ui/Navigation.tsx`)
-- `Navbar` (floating `--color-primary-100` pill bar, dropdown, language toggle, full-height mobile slide-in drawer), `MobileBottomBar` (sticky 3-button mobile-only action bar), `Breadcrumbs`, `Tabs` (pill style, optional `scrollable`), `Pagination`, `Footer` (collapsible mobile accordions).
+- `Navbar` (floating `--color-primary-100` pill bar, dropdown, language toggle, full-height mobile slide-in drawer), `MobileBottomBar` (sticky 3-button mobile-only action bar), `AdminShell` (prototype banner, desktop sidebar, mobile drawer, top bar), `Breadcrumbs`, `Tabs` (pill style, optional `scrollable`), `Pagination`, `Footer` (collapsible mobile accordions).
 
 ### Feedback & Overlays (`components/ui/Feedback.tsx`)
 - `Alert` (4 semantic types), `Toast`, `Modal`, `Tooltip`, `ProgressBar`, `Stepper`, `Spinner`, `Skeleton`, `EmptyState`.
