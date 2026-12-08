@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
 import { Alert, Toast } from "@/components/ui/Feedback";
 import { Heading, Text } from "@/components/ui/Typography";
+import { UpiPaymentCard } from "@/components/ui/UpiPaymentCard";
 import type { CenterSettings } from "@/types/models";
 
 interface AdminSettingsClientProps {
@@ -43,6 +44,8 @@ export function AdminSettingsClient({
   const [googleReviewsUrl, setGoogleReviewsUrl] = useState(
     initialSettings.googleReviewsUrl
   );
+  const [upiId, setUpiId] = useState(initialSettings.upiId);
+  const [upiPayeeName, setUpiPayeeName] = useState(initialSettings.upiPayeeName);
 
   const [error, setError] = useState<string | null>(null);
   const [savedToast, setSavedToast] = useState(false);
@@ -68,6 +71,8 @@ export function AdminSettingsClient({
         services,
         rating,
         googleReviewsUrl,
+        upiId,
+        upiPayeeName,
       });
 
       if (!result.ok) {
@@ -250,6 +255,39 @@ export function AdminSettingsClient({
               onChange={(e) => setGoogleReviewsUrl(e.target.value)}
               placeholder="https://www.google.com/maps"
             />
+          </section>
+
+          {/* UPI Payment */}
+          <section className="rounded-lg border border-border bg-surface p-[var(--space-6)] space-y-[var(--space-4)]">
+            <Heading as="h2" variant="h4">
+              UPI Payment
+            </Heading>
+            <div className="grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2">
+              <Input
+                label="UPI ID"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                placeholder="e.g. akshayacentre@okaxis"
+              />
+              <Input
+                label="UPI Payee Name"
+                value={upiPayeeName}
+                onChange={(e) => setUpiPayeeName(e.target.value)}
+                placeholder={centreName || "Akshaya Center"}
+              />
+            </div>
+            <Text variant="caption" muted>
+              When set, applicants see an auto-generated UPI QR code with the
+              exact service fee and must upload their payment screenshot.
+            </Text>
+            {upiId.trim() && (
+              <UpiPaymentCard
+                upiId={upiId}
+                payeeName={upiPayeeName || centreName}
+                amount={0}
+                serviceName="Sample Preview"
+              />
+            )}
           </section>
 
           <div className="flex justify-end">

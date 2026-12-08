@@ -18,9 +18,10 @@ import {
 } from "@/app/actions/applications";
 import { compressImageIfNeeded } from "@/lib/image-compress";
 import { formatFileSize } from "@/lib/format";
-import type { RequiredDocument, Service } from "@/types/models";
+import type { CenterSettings, RequiredDocument, Service } from "@/types/models";
 import type { UserProfile } from "@/lib/auth/session.server";
 import { Button } from "@/components/ui/Button";
+import { UpiPaymentCard } from "@/components/ui/UpiPaymentCard";
 import { Heading, Text } from "@/components/ui/Typography";
 import {
   Checkbox,
@@ -43,15 +44,38 @@ interface SelectedFileSlot {
   uploadError?: string;
 }
 
+const PAYMENT_SCREENSHOT_DOC_ID = "__payment_screenshot__";
+
 export function ServiceApplyForm({
   slug,
   service,
   initialUser,
+  settings,
 }: {
   slug: string;
   service: Service;
   initialUser: UserProfile | null;
+  settings?: CenterSettings;
 }) {
+  const requiresUpiPayment = Boolean(
+    settings?.upiId?.trim() && service.fee.total > 0
+  );
+
+  const allUploadDocs: RequiredDocument[] = requiresUpiPayment
+    ? [
+        ...service.required_documents,
+        {
+          id: PAYMENT_SCREENSHOT_DOC_ID,
+          name_en: "Payment Screenshot",
+          name_ml: "പേയ്‌മെന്റ് സ്ക്രീൻഷോട്ട്",
+          description: "Screenshot of your UPI payment",
+          is_mandatory: true,
+          accepted_formats: ["jpg", "png", "pdf"],
+          max_size_mb: 5,
+          sort_order: 999,
+        },
+      ]
+    : service.required_documents;
   const [name, setName] = useState(
     initialUser?.fullName || initialUser?.username || ""
   );
@@ -195,7 +219,9 @@ export function ServiceApplyForm({
       const processed = await compressImageIfNeeded(slot.file);
       const ext = processed.name.split(".").pop()?.toLowerCase() || "bin";
       const random = Math.random().toString(36).slice(2, 10);
-      const path = `${userId}/${applicationId}/${docId}-${random}.${ext}`;
+      const safeDocPrefix =
+        docId === PAYMENT_SCREENSHOT_DOC_ID ? "payment-screenshot" : docId;
+      const path = `${userId}/${applicationId}/${safeDocPrefix}-${random}.${ext}`;
 
       const supabase = createBrowserSupabase();
       const { error } = await supabase.storage
@@ -259,7 +285,7 @@ export function ServiceApplyForm({
         errors[`field_${f.id}`] = `${f.label_en} is required.`;
       }
     });
-    service.required_documents.forEach((d) => {
+    allUploadDocs.forEach((d) => {
       if (d.is_mandatory && !slots[d.id]) {
         errors[`doc_${d.id}`] = `Please upload ${d.name_en}.`;
       }
@@ -289,7 +315,7 @@ export function ServiceApplyForm({
       }
 
       const uploadedDocs: Array<{
-        serviceDocumentId: string;
+        serviceDocumentId: string | null;
         documentNameSnapshot: string;
         storagePath: string;
         fileName: string;
@@ -297,13 +323,15 @@ export function ServiceApplyForm({
         sizeBytes: number;
       }> = [];
 
-      for (const doc of service.required_documents) {
+      for (const doc of allUploadDocs) {
         const slot = slots[doc.id];
         if (!slot) continue;
+        const serviceDocId =
+          doc.id === PAYMENT_SCREENSHOT_DOC_ID ? null : doc.id;
 
         if (slot.uploadState === "uploaded" && slot.storagePath) {
           uploadedDocs.push({
-            serviceDocumentId: doc.id,
+            serviceDocumentId: serviceDocId,
             documentNameSnapshot: doc.name_en,
             storagePath: slot.storagePath,
             fileName: slot.fileName,
@@ -325,7 +353,7 @@ export function ServiceApplyForm({
           return;
         }
         uploadedDocs.push({
-          serviceDocumentId: doc.id,
+          serviceDocumentId: serviceDocId,
           documentNameSnapshot: doc.name_en,
           storagePath: upRes.storagePath,
           fileName: slot.fileName,
@@ -432,11 +460,21 @@ export function ServiceApplyForm({
         </div>
       )}
 
-      {service.required_documents.length > 0 && (
+      {allUploadDocs.length > 0 && (
         <div className="space-y-[var(--space-4)] border-t border-border pt-[var(--space-6)]">
-          <h3 className="ds-h5 text-navy">Upload Documents</h3>
+          <h3 className="ds-h5 text-navy">
+            {requiresUpiPayment ? "Payment & Upload Documents" : "Upload Documents"}
+          </h3>
+          {requiresUpiPayment && settings && (
+            <UpiPaymentCard
+              upiId={settings.upiId}
+              payeeName={settings.upiPayeeName || settings.centreName}
+              amount={service.fee.total}
+              serviceName={service.name_en}
+            />
+          )}
           <div className="grid grid-cols-1 gap-[var(--space-4)] md:grid-cols-2">
-            {service.required_documents.map((doc) => {
+            {allUploadDocs.map((doc) => {
               const slot = slots[doc.id];
               const err =
                 uploadErrors[doc.id] ||

@@ -101,6 +101,8 @@ function getDefaultCenterSettings(): CenterSettings {
       rating: CENTRE_CONFIG.stats.rating,
     },
     googleReviewsUrl: CENTRE_CONFIG.googleReviewsUrl,
+    upiId: "",
+    upiPayeeName: CENTRE_CONFIG.centreName,
   };
 }
 
@@ -165,6 +167,11 @@ export async function getCenterSettings(): Promise<CenterSettings> {
       googleReviewsUrl:
         String(data.google_reviews_url || "").trim() ||
         fallback.googleReviewsUrl,
+      upiId: String(data.upi_id || "").trim(),
+      upiPayeeName:
+        String(data.upi_payee_name || "").trim() ||
+        String(data.centre_name || "").trim() ||
+        fallback.centreName,
     };
   } catch {
     return fallback;

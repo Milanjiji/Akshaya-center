@@ -135,4 +135,6 @@ export interface CenterSettings {
     rating: string;
   };
   googleReviewsUrl: string;
+  upiId: string;
+  upiPayeeName: string;
 }

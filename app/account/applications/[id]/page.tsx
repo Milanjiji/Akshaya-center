@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
 import { getCurrentUserWithProfile } from "@/lib/auth/session.server";
-import { getMyApplicationDetail } from "@/lib/data-service";
+import { getCenterSettings, getMyApplicationDetail } from "@/lib/data-service";
 import { EmptyState } from "@/components/ui/Feedback";
 import { CustomerApplicationDetailClient } from "@/components/auth/CustomerApplicationDetailClient";
 
@@ -22,7 +22,10 @@ async function CustomerApplicationDetailLoader({
   }
 
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const detail = await getMyApplicationDetail(id);
+  const [detail, settings] = await Promise.all([
+    getMyApplicationDetail(id),
+    getCenterSettings(),
+  ]);
 
   if (!detail) {
     return (
@@ -51,6 +54,7 @@ async function CustomerApplicationDetailLoader({
       history={detail.history}
       extraFields={detail.extraFields}
       requiredDocuments={detail.requiredDocuments}
+      settings={settings}
       initialEdit={sp.edit === "1"}
     />
   );

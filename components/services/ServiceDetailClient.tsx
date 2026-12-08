@@ -183,11 +183,19 @@ export function ServiceDetailClient({
                 )}
               </div>
 
-              <Alert
-                variant="info"
-                title="Payment is collected at the centre"
-                description="No online payment is required when submitting this request."
-              />
+              {activeSettings.upiId.trim() && service.fee.total > 0 ? (
+                <Alert
+                  variant="info"
+                  title="Pay via UPI & upload screenshot"
+                  description="Scan the UPI QR code in the application form below and upload your payment screenshot."
+                />
+              ) : (
+                <Alert
+                  variant="info"
+                  title="Payment is collected at the centre"
+                  description="No online payment is required when submitting this request."
+                />
+              )}
             </section>
 
             <section className="rounded-lg border border-border bg-surface p-[var(--space-6)] space-y-[var(--space-3)]">

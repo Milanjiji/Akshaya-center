@@ -26,6 +26,8 @@ export interface SaveCenterSettingsInput {
   services: string;
   rating: string;
   googleReviewsUrl: string;
+  upiId: string;
+  upiPayeeName: string;
 }
 
 async function requireAdmin() {
@@ -113,6 +115,8 @@ export async function saveCenterSettingsAction(
         google_rating: input.rating.trim() || "4.9",
         google_reviews_url:
           input.googleReviewsUrl.trim() || "https://www.google.com/maps",
+        upi_id: input.upiId.trim(),
+        upi_payee_name: input.upiPayeeName.trim() || centreName,
       },
       { onConflict: "id" }
     );
@@ -123,6 +127,8 @@ export async function saveCenterSettingsAction(
         error:
           error.code === "42P01"
             ? "center_settings table does not exist yet. Run the SQL migration in Supabase SQL Editor first."
+            : error.code === "42703"
+            ? "UPI columns are missing in center_settings. Run the 20261208230600_center_settings_upi.sql migration in Supabase SQL Editor."
             : error.message,
       };
     }

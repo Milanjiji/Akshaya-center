@@ -32,6 +32,8 @@ export const CENTRE_CONFIG = {
     rating: "{{RATING}}",
   },
   googleReviewsUrl: "https://www.google.com/maps",
+  upiId: "",
+  upiPayeeName: "Akshaya Center",
   /**
    * Used to compute live Open / Closed status.
    * Mon–Sat 09:00–17:00, Sunday closed.

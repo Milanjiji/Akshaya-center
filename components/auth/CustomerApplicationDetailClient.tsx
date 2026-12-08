@@ -7,6 +7,7 @@ import { getCustomerSignedDocumentUrlAction } from "@/app/actions/applications";
 import { formatFileSize, formatIndiaDate, formatINR } from "@/lib/format";
 import type {
   ApplicationDocument,
+  CenterSettings,
   CustomerApplication,
   ExtraField,
   RequiredDocument,
@@ -25,6 +26,7 @@ export function CustomerApplicationDetailClient({
   history,
   extraFields,
   requiredDocuments,
+  settings,
   initialEdit = false,
 }: {
   application: CustomerApplication;
@@ -32,6 +34,7 @@ export function CustomerApplicationDetailClient({
   history: StatusHistoryEntry[];
   extraFields: ExtraField[];
   requiredDocuments: RequiredDocument[];
+  settings?: CenterSettings;
   initialEdit?: boolean;
 }) {
   const [editing, setEditing] = useState(initialEdit);
@@ -138,6 +141,7 @@ export function CustomerApplicationDetailClient({
           existingDocuments={documents}
           extraFields={extraFields}
           requiredDocuments={requiredDocuments}
+          settings={settings}
           onSuccess={() => setEditing(false)}
           onCancel={() => setEditing(false)}
         />

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserWithProfile } from "@/lib/auth/session.server";
+import { getCenterSettings } from "@/lib/data-service";
 import { normalizeIndianPhone } from "@/lib/auth/phone";
 import type { DbApplicationStatus, ExtraField } from "@/types/models";
 
@@ -101,7 +102,7 @@ export async function createDraftApplicationAction(input: {
 export async function submitApplicationAction(input: {
   applicationId: string;
   documents: Array<{
-    serviceDocumentId: string;
+    serviceDocumentId: string | null;
     documentNameSnapshot: string;
     storagePath: string;
     fileName: string;
@@ -122,7 +123,7 @@ export async function submitApplicationAction(input: {
 
     const { data: app, error: appErr } = await supabase
       .from("applications")
-      .select("id, reference_no, user_id, service_id, status")
+      .select("id, reference_no, user_id, service_id, status, fee_total_snapshot")
       .eq("id", input.applicationId)
       .eq("user_id", user.id)
       .maybeSingle();
@@ -141,12 +142,31 @@ export async function submitApplicationAction(input: {
       .select("id, name_en, is_mandatory")
       .eq("service_id", app.service_id);
 
-    const uploadedIds = new Set(input.documents.map((d) => d.serviceDocumentId));
+    const uploadedIds = new Set(
+      input.documents.map((d) => d.serviceDocumentId).filter(Boolean)
+    );
     for (const reqDoc of requiredDocs ?? []) {
       if (reqDoc.is_mandatory && !uploadedIds.has(reqDoc.id)) {
         return {
           ok: false,
           error: `Missing mandatory document: ${reqDoc.name_en}`,
+        };
+      }
+    }
+
+    const settings = await getCenterSettings();
+    const requiresPaymentScreenshot =
+      Boolean(settings.upiId.trim()) && Number(app.fee_total_snapshot ?? 0) > 0;
+    if (requiresPaymentScreenshot) {
+      const hasPaymentScreenshot = input.documents.some(
+        (d) =>
+          d.serviceDocumentId === null ||
+          d.documentNameSnapshot === "Payment Screenshot"
+      );
+      if (!hasPaymentScreenshot) {
+        return {
+          ok: false,
+          error: "Missing mandatory document: Payment Screenshot",
         };
       }
     }
@@ -182,7 +202,7 @@ export async function submitApplicationAction(input: {
         .insert(
           input.documents.map((d) => ({
             application_id: app.id,
-            service_document_id: d.serviceDocumentId,
+            service_document_id: d.serviceDocumentId || null,
             document_name_snapshot: d.documentNameSnapshot,
             storage_path: d.storagePath,
             file_name: d.fileName,
@@ -304,7 +324,7 @@ export async function resubmitApplicationAction(input: {
   fieldValues: Record<string, string>;
   replacedDocumentIds: string[];
   newDocuments: Array<{
-    serviceDocumentId: string;
+    serviceDocumentId: string | null;
     documentNameSnapshot: string;
     storagePath: string;
     fileName: string;
@@ -403,7 +423,7 @@ export async function resubmitApplicationAction(input: {
         .insert(
           input.newDocuments.map((d) => ({
             application_id: app.id,
-            service_document_id: d.serviceDocumentId,
+            service_document_id: d.serviceDocumentId || null,
             document_name_snapshot: d.documentNameSnapshot,
             storage_path: d.storagePath,
             file_name: d.fileName,

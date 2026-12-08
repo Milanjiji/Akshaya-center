@@ -13,10 +13,12 @@ import { compressImageIfNeeded } from "@/lib/image-compress";
 import { formatFileSize } from "@/lib/format";
 import type {
   ApplicationDocument,
+  CenterSettings,
   CustomerApplication,
   ExtraField,
   RequiredDocument,
 } from "@/types/models";
+import { UpiPaymentCard } from "@/components/ui/UpiPaymentCard";
 import { Button } from "@/components/ui/Button";
 import { Heading } from "@/components/ui/Typography";
 import {
@@ -40,11 +42,14 @@ interface ReplacementSlot {
   previewUrl?: string;
 }
 
+const PAYMENT_SCREENSHOT_DOC_ID = "__payment_screenshot__";
+
 export function CustomerResubmitForm({
   application,
   existingDocuments,
   extraFields,
   requiredDocuments,
+  settings,
   onSuccess,
   onCancel,
 }: {
@@ -52,6 +57,7 @@ export function CustomerResubmitForm({
   existingDocuments: ApplicationDocument[];
   extraFields: ExtraField[];
   requiredDocuments: RequiredDocument[];
+  settings?: CenterSettings;
   onSuccess?: () => void;
   onCancel?: () => void;
 }) {
@@ -93,8 +99,32 @@ export function CustomerResubmitForm({
   existingDocuments.forEach((d) => {
     if (d.service_document_id) {
       existingByReqDocId.set(d.service_document_id, d);
+    } else if (d.document_name_snapshot === "Payment Screenshot") {
+      existingByReqDocId.set(PAYMENT_SCREENSHOT_DOC_ID, d);
     }
   });
+
+  const showUpiPayment = Boolean(
+    settings?.upiId?.trim() && application.fee_snapshot > 0
+  );
+  const hasPaymentSlot =
+    showUpiPayment || existingByReqDocId.has(PAYMENT_SCREENSHOT_DOC_ID);
+
+  const allRequiredDocuments: RequiredDocument[] = hasPaymentSlot
+    ? [
+        ...requiredDocuments,
+        {
+          id: PAYMENT_SCREENSHOT_DOC_ID,
+          name_en: "Payment Screenshot",
+          name_ml: "പേയ്‌മെന്റ് സ്ക്രീൻഷോട്ട്",
+          description: "Screenshot of your UPI payment",
+          is_mandatory: showUpiPayment,
+          accepted_formats: ["jpg", "png", "pdf"],
+          max_size_mb: 5,
+          sort_order: 999,
+        },
+      ]
+    : requiredDocuments;
 
   const handleFileSelect = (doc: RequiredDocument, file: File | undefined) => {
     if (!file) return;
@@ -147,7 +177,7 @@ export function CustomerResubmitForm({
       const supabase = createBrowserSupabase();
       const replacedDocumentIds: string[] = [];
       const newDocuments: Array<{
-        serviceDocumentId: string;
+        serviceDocumentId: string | null;
         documentNameSnapshot: string;
         storagePath: string;
         fileName: string;
@@ -156,14 +186,16 @@ export function CustomerResubmitForm({
       }> = [];
 
       for (const [docId, slot] of Object.entries(replacements)) {
-        const reqDoc = requiredDocuments.find((d) => d.id === docId);
+        const reqDoc = allRequiredDocuments.find((d) => d.id === docId);
         const existing = existingByReqDocId.get(docId);
         if (existing) replacedDocumentIds.push(existing.id);
 
         const processed = await compressImageIfNeeded(slot.file);
         const ext = processed.name.split(".").pop()?.toLowerCase() || "bin";
         const random = makeRandomSuffix();
-        const path = `${application.user_id}/${application.id}/${docId}-${random}.${ext}`;
+        const safeDocPrefix =
+          docId === PAYMENT_SCREENSHOT_DOC_ID ? "payment-screenshot" : docId;
+        const path = `${application.user_id}/${application.id}/${safeDocPrefix}-${random}.${ext}`;
 
         const { error: upErr } = await supabase.storage
           .from("application-documents")
@@ -179,7 +211,8 @@ export function CustomerResubmitForm({
         }
 
         newDocuments.push({
-          serviceDocumentId: docId,
+          serviceDocumentId:
+            docId === PAYMENT_SCREENSHOT_DOC_ID ? null : docId,
           documentNameSnapshot: reqDoc?.name_en ?? slot.fileName,
           storagePath: path,
           fileName: slot.fileName,
@@ -290,11 +323,19 @@ export function CustomerResubmitForm({
           </div>
         )}
 
-        {requiredDocuments.length > 0 && (
+        {allRequiredDocuments.length > 0 && (
           <div className="space-y-[var(--space-4)] border-t border-border pt-[var(--space-4)]">
             <h3 className="ds-h5 text-navy">Re-upload / Update Documents</h3>
+            {showUpiPayment && settings && (
+              <UpiPaymentCard
+                upiId={settings.upiId}
+                payeeName={settings.upiPayeeName || settings.centreName}
+                amount={application.fee_snapshot}
+                serviceName={application.service_name_snapshot}
+              />
+            )}
             <div className="grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2">
-              {requiredDocuments.map((doc) => {
+              {allRequiredDocuments.map((doc) => {
                 const replacement = replacements[doc.id];
                 const existing = existingByReqDocId.get(doc.id);
                 const acceptAttr = doc.accepted_formats
