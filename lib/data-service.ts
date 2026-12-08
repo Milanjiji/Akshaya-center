@@ -85,8 +85,10 @@ function buildMapEmbedUrl(
 ): string {
   if (explicitEmbed.trim()) return explicitEmbed.trim();
 
-  // Extract @lat,lng from full Google Maps URLs if present
-  const coordMatch = mapUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  // Extract @lat,lng or !3dLAT!4dLNG from full Google Maps URLs if present
+  const coordMatch =
+    mapUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) ??
+    mapUrl.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
   if (coordMatch) {
     return `https://maps.google.com/maps?q=${coordMatch[1]},${coordMatch[2]}&z=15&output=embed`;
   }

@@ -213,7 +213,7 @@ export function HomeClient({
                 <ButtonLink
                   variant="primary"
                   size="lg"
-                  href="#book"
+                  href="/services"
                   className="w-full sm:w-auto justify-between sm:justify-center"
                 >
                   {t.hero.bookCta}

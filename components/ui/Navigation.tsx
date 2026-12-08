@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   ChevronDown,
   ChevronLeft,
@@ -129,8 +130,8 @@ export function Navbar({
         className="flex items-center justify-between gap-2 rounded-pill bg-primary-100 px-3 py-2 sm:px-4 min-w-0"
       >
         {/* Left: Logo in rounded square + bold wordmark */}
-        <a
-          href="#"
+        <Link
+          href="/"
           className="flex min-h-12 shrink-0 items-center gap-2.5 rounded-pill px-1.5 py-1 text-navy"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-primary-500 text-surface">
@@ -146,7 +147,7 @@ export function Navbar({
               </span>
             )}
           </span>
-        </a>
+        </Link>
 
         {/* Centre: Desktop links */}
         <ul className="hidden lg:flex flex-1 min-w-0 items-center justify-center gap-0.5 xl:gap-1">
@@ -850,8 +851,8 @@ export function Footer({
       <div className="mt-[var(--space-6)] flex flex-col gap-3 border-t border-border pt-[var(--space-6)] sm:flex-row sm:items-center sm:justify-between ds-caption text-text-muted">
         <span>{copyright ?? `© 2026 ${brandName}. Placeholder copyright notice.`}</span>
         <div className="flex items-center gap-4">
-          <a href="#contact" className="hover:text-primary-500">{privacyLabel}</a>
-          <a href="#contact" className="hover:text-primary-500">{disclaimerLabel}</a>
+          <Link href="/#contact" className="hover:text-primary-500">{privacyLabel}</Link>
+          <Link href="/#contact" className="hover:text-primary-500">{disclaimerLabel}</Link>
         </div>
       </div>
     </footer>
