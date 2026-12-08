@@ -2,22 +2,29 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { ArrowRight, LogOut, ShieldCheck } from "lucide-react";
 import { CENTRE_CONFIG } from "@/config/centre";
 import { getRealFooterProps } from "@/config/footer";
 import { Locale, TRANSLATIONS } from "@/config/translations";
 import { logoutAction } from "@/app/actions/auth";
 import type { UserProfile } from "@/lib/auth/session.server";
+import type { CustomerApplication } from "@/types/models";
 import { maskIndianPhone } from "@/lib/auth/phone";
-import { formatIndiaDate } from "@/lib/format";
+import { formatIndiaDate, formatINR } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import { SectionBadge } from "@/components/ui/Badge";
+import { ApplicationStatusBadge, SectionBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Heading, Text } from "@/components/ui/Typography";
 import { EmptyState } from "@/components/ui/Feedback";
 import { Footer, MobileBottomBar, Navbar } from "@/components/ui/Navigation";
 
-export function AccountClient({ profile }: { profile: UserProfile }) {
+export function AccountClient({
+  profile,
+  applications = [],
+}: {
+  profile: UserProfile;
+  applications?: CustomerApplication[];
+}) {
   const [locale, setLocale] = useState<Locale>("en");
   const t = TRANSLATIONS[locale];
   const isMl = locale === "ml";
@@ -50,7 +57,6 @@ export function AccountClient({ profile }: { profile: UserProfile }) {
       </header>
 
       <main className="ds-container py-[var(--space-8)] sm:py-[var(--space-12)] space-y-[var(--space-8)]">
-        {/* Profile Header */}
         <section className="rounded-lg bg-primary-50 p-[var(--space-6)] sm:p-[var(--space-8)] flex flex-col gap-[var(--space-4)] sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-2">
             <SectionBadge>{t.auth.myApplications}</SectionBadge>
@@ -82,29 +88,65 @@ export function AccountClient({ profile }: { profile: UserProfile }) {
           </div>
         </section>
 
-        {/* My Applications Empty State */}
         <section className="space-y-[var(--space-4)]">
-          <Heading as="h2" variant="h3">
-            {t.auth.myApplications}
-          </Heading>
-          <EmptyState
-            title={t.auth.emptyApplicationsTitle}
-            description={t.auth.emptyApplicationsDesc}
-          />
-          <div className="flex justify-center pt-2">
+          <div className="flex items-center justify-between gap-3">
+            <Heading as="h2" variant="h3">
+              {t.auth.myApplications}
+            </Heading>
             <Link
               href="/services"
-              className="inline-flex min-h-12 items-center rounded-pill bg-navy px-6 ds-small font-semibold text-surface"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-border-strong bg-surface px-4 ds-small font-semibold text-navy hover:bg-primary-50"
             >
-              {t.auth.browseServices}
+              <span>{t.auth.browseServices}</span>
+              <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </div>
+
+          {applications.length === 0 ? (
+            <EmptyState
+              title={t.auth.emptyApplicationsTitle}
+              description={t.auth.emptyApplicationsDesc}
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-[var(--space-4)] md:grid-cols-2">
+              {applications.map((app) => (
+                <Link
+                  key={app.id}
+                  href={`/account/applications/${app.id}`}
+                  className="group rounded-lg border border-border bg-surface p-[var(--space-6)] space-y-3 transition-colors hover:border-primary-300 hover:bg-primary-50/30"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="ds-small font-semibold text-primary-600">
+                      {app.reference_no}
+                    </span>
+                    <ApplicationStatusBadge status={app.status} />
+                  </div>
+
+                  <div>
+                    <h3 className="ds-h5 text-navy group-hover:text-primary-600 transition-colors">
+                      {app.service_name_snapshot}
+                    </h3>
+                    <p className="ds-caption text-text-muted mt-0.5">
+                      {formatIndiaDate(app.submitted_at ?? app.created_at)} ·{" "}
+                      {formatINR(app.fee_snapshot)}
+                    </p>
+                  </div>
+
+                  {app.note_to_applicant && (
+                    <p className="rounded-sm bg-primary-50 px-3 py-2 ds-small text-navy">
+                      {app.note_to_applicant}
+                    </p>
+                  )}
+                </Link>
+              ))}
+            </div>
+          )}
         </section>
       </main>
 
       <div className="ds-container pb-[var(--space-8)]">
         <Footer
-          {...getRealFooterProps(t)}
+          {...getRealFooterProps(t, { locale })}
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
         />

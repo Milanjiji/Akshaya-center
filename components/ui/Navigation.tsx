@@ -51,6 +51,7 @@ export interface NavbarProps {
   closeMenuLabel?: string;
   user?: NavbarUser | null;
   authLabels?: NavbarAuthLabels;
+  authSlot?: React.ReactNode;
   className?: string;
 }
 
@@ -90,6 +91,7 @@ export function Navbar({
   closeMenuLabel = "Close menu",
   user,
   authLabels = DEFAULT_AUTH_LABELS,
+  authSlot,
   className,
 }: NavbarProps) {
   const [dropdownOpen, setDropdownOpen] = useState<string | null>(null);
@@ -219,7 +221,9 @@ export function Navbar({
             </button>
           )}
 
-          {user ? (
+          {authSlot ? (
+            authSlot
+          ) : user ? (
             <div className="relative hidden lg:block">
               <button
                 type="button"
@@ -367,7 +371,9 @@ export function Navbar({
             </div>
 
             <div className="mt-[var(--space-6)] space-y-3 border-t border-border pt-[var(--space-4)]">
-              {user ? (
+              {authSlot ? (
+            authSlot
+          ) : user ? (
                 <div className="space-y-2 pb-2">
                   <div className="px-2 ds-caption font-semibold text-text-muted">
                     @{user.username}

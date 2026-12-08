@@ -1,0 +1,298 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUserWithProfile } from "@/lib/auth/session.server";
+import { normalizeIndianPhone } from "@/lib/auth/phone";
+import type { DbApplicationStatus, ExtraField } from "@/types/models";
+
+// TODO: Add scheduled cleanup for abandoned 'draft' applications older than 24 hours.
+
+export async function createDraftApplicationAction(input: {
+  serviceId: string;
+  applicantName: string;
+  applicantPhone: string;
+  fieldValues: Record<string, string>;
+}): Promise<{
+  ok: boolean;
+  applicationId?: string;
+  referenceNo?: string;
+  userId?: string;
+  error?: string;
+}> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authErr,
+    } = await supabase.auth.getUser();
+
+    if (authErr || !user) {
+      return { ok: false, error: "Please log in to submit an application." };
+    }
+
+    const name = input.applicantName.trim();
+    if (!name) {
+      return { ok: false, error: "Please enter your full name." };
+    }
+
+    const phoneRes = normalizeIndianPhone(input.applicantPhone);
+    if (!phoneRes.ok) {
+      return { ok: false, error: phoneRes.error };
+    }
+
+    const { data: service, error: srvErr } = await supabase
+      .from("services")
+      .select("id, name_en, government_fee, service_charge, extra_fields, is_active")
+      .eq("id", input.serviceId)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (srvErr || !service) {
+      return { ok: false, error: "This service is no longer available." };
+    }
+
+    const extraFields = Array.isArray(service.extra_fields)
+      ? (service.extra_fields as ExtraField[])
+      : [];
+
+    for (const field of extraFields) {
+      const val = (input.fieldValues[field.id] ?? "").trim();
+      if (field.is_required && !val) {
+        return { ok: false, error: `${field.label_en} is required.` };
+      }
+    }
+
+    const totalFee =
+      Number(service.government_fee ?? 0) + Number(service.service_charge ?? 0);
+
+    const { data: created, error: insErr } = await supabase
+      .from("applications")
+      .insert({
+        user_id: user.id,
+        service_id: service.id,
+        service_name_snapshot: service.name_en,
+        fee_snapshot: totalFee,
+        applicant_name: name,
+        applicant_phone: phoneRes.phone,
+        field_values: input.fieldValues,
+        status: "draft",
+      })
+      .select("id, reference_no")
+      .single();
+
+    if (insErr || !created) {
+      console.error("[createDraftApplicationAction]", insErr?.message);
+      return { ok: false, error: "Could not start your application. Please try again." };
+    }
+
+    return {
+      ok: true,
+      applicationId: created.id,
+      referenceNo: created.reference_no,
+      userId: user.id,
+    };
+  } catch (err) {
+    console.error("[createDraftApplicationAction]", err);
+    return { ok: false, error: "Something went wrong. Please try again." };
+  }
+}
+
+export async function submitApplicationAction(input: {
+  applicationId: string;
+  documents: Array<{
+    serviceDocumentId: string;
+    documentNameSnapshot: string;
+    storagePath: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+  }>;
+}): Promise<{ ok: boolean; referenceNo?: string; error?: string }> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authErr,
+    } = await supabase.auth.getUser();
+
+    if (authErr || !user) {
+      return { ok: false, error: "Please log in to submit your application." };
+    }
+
+    const { data: app, error: appErr } = await supabase
+      .from("applications")
+      .select("id, reference_no, user_id, service_id, status")
+      .eq("id", input.applicationId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (appErr || !app) {
+      return { ok: false, error: "Application not found." };
+    }
+
+    if (app.status !== "draft") {
+      return { ok: false, error: "This application has already been submitted." };
+    }
+
+    // Verify all mandatory documents for this service were uploaded
+    const { data: requiredDocs } = await supabase
+      .from("service_documents")
+      .select("id, name_en, is_mandatory")
+      .eq("service_id", app.service_id);
+
+    const uploadedIds = new Set(input.documents.map((d) => d.serviceDocumentId));
+    for (const reqDoc of requiredDocs ?? []) {
+      if (reqDoc.is_mandatory && !uploadedIds.has(reqDoc.id)) {
+        return {
+          ok: false,
+          error: `Missing mandatory document: ${reqDoc.name_en}`,
+        };
+      }
+    }
+
+    // Verify each uploaded file exists in private storage under {user.id}/{app.id}/
+    const folderPrefix = `${user.id}/${app.id}`;
+    const { data: storedFiles, error: listErr } = await supabase.storage
+      .from("application-documents")
+      .list(folderPrefix);
+
+    if (listErr) {
+      console.error("[submitApplicationAction storage list]", listErr.message);
+      return { ok: false, error: "Could not verify uploaded files." };
+    }
+
+    const storedNames = new Set((storedFiles ?? []).map((f) => f.name));
+    for (const doc of input.documents) {
+      if (!doc.storagePath.startsWith(`${folderPrefix}/`)) {
+        return { ok: false, error: "Invalid document storage path." };
+      }
+      const filePart = doc.storagePath.slice(folderPrefix.length + 1);
+      if (!storedNames.has(filePart)) {
+        return {
+          ok: false,
+          error: `Uploaded file missing in storage: ${doc.fileName}`,
+        };
+      }
+    }
+
+    if (input.documents.length > 0) {
+      const { error: docInsErr } = await supabase
+        .from("application_documents")
+        .insert(
+          input.documents.map((d) => ({
+            application_id: app.id,
+            service_document_id: d.serviceDocumentId,
+            document_name_snapshot: d.documentNameSnapshot,
+            storage_path: d.storagePath,
+            file_name: d.fileName,
+            mime_type: d.mimeType,
+            size_bytes: d.sizeBytes,
+          }))
+        );
+
+      if (docInsErr) {
+        console.error("[submitApplicationAction doc insert]", docInsErr.message);
+        return { ok: false, error: "Could not save document records." };
+      }
+    }
+
+    const { error: submitErr } = await supabase
+      .from("applications")
+      .update({ status: "submitted" })
+      .eq("id", app.id)
+      .eq("user_id", user.id);
+
+    if (submitErr) {
+      console.error("[submitApplicationAction submit]", submitErr.message);
+      return { ok: false, error: "Could not finalize submission." };
+    }
+
+    revalidatePath("/account");
+    revalidatePath("/admin");
+    revalidatePath("/admin/applications");
+    return { ok: true, referenceNo: app.reference_no };
+  } catch (err) {
+    console.error("[submitApplicationAction]", err);
+    return { ok: false, error: "Something went wrong. Please try again." };
+  }
+}
+
+export async function updateApplicationStatusAction(input: {
+  id: string;
+  status: DbApplicationStatus;
+  note_to_applicant: string;
+  internal_note: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const profile = await getCurrentUserWithProfile();
+    if (!profile || profile.role !== "admin") {
+      return { ok: false, error: "Unauthorized" };
+    }
+
+    const supabase = await createClient();
+    const { data: existing } = await supabase
+      .from("applications")
+      .select("status")
+      .eq("id", input.id)
+      .maybeSingle();
+
+    const { error } = await supabase
+      .from("applications")
+      .update({
+        status: input.status,
+        note_to_applicant: input.note_to_applicant.trim(),
+        internal_note: input.internal_note.trim(),
+      })
+      .eq("id", input.id);
+
+    if (error) {
+      console.error("[updateApplicationStatusAction]", error.message);
+      return { ok: false, error: "Could not update application." };
+    }
+
+    // If status didn't change (so DB trigger didn't fire) but admin updated note, record in history
+    if (existing && existing.status === input.status && input.note_to_applicant.trim()) {
+      await supabase.from("application_status_history").insert({
+        application_id: input.id,
+        status: input.status,
+        note: input.note_to_applicant.trim(),
+        changed_by: profile.id,
+      });
+    }
+
+    revalidatePath("/admin");
+    revalidatePath("/admin/applications");
+    revalidatePath(`/admin/applications/${input.id}`);
+    revalidatePath("/account");
+    revalidatePath(`/account/applications/${input.id}`);
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Unauthorized or failed." };
+  }
+}
+
+export async function getSignedDocumentUrlAction(
+  storagePath: string
+): Promise<{ ok: boolean; url?: string; error?: string }> {
+  try {
+    const profile = await getCurrentUserWithProfile();
+    if (!profile || profile.role !== "admin") {
+      return { ok: false, error: "Unauthorized" };
+    }
+
+    const supabase = await createClient();
+    const { data, error } = await supabase.storage
+      .from("application-documents")
+      .createSignedUrl(storagePath, 300);
+
+    if (error || !data?.signedUrl) {
+      console.error("[getSignedDocumentUrlAction]", error?.message);
+      return { ok: false, error: "Could not generate preview URL." };
+    }
+
+    return { ok: true, url: data.signedUrl };
+  } catch {
+    return { ok: false, error: "Could not generate preview URL." };
+  }
+}

@@ -77,6 +77,13 @@ const STATUS_STYLES: Record<StatusVariant, { badge: string; dot: string }> = {
 };
 
 export type ApplicationStatus =
+  | "draft"
+  | "submitted"
+  | "under_review"
+  | "documents_needed"
+  | "processing"
+  | "completed"
+  | "rejected"
   | "Submitted"
   | "Under Review"
   | "Documents Needed"
@@ -84,13 +91,23 @@ export type ApplicationStatus =
   | "Completed"
   | "Rejected";
 
-const APPLICATION_STATUS_VARIANT: Record<ApplicationStatus, StatusVariant> = {
-  Submitted: "info",
-  "Under Review": "primary",
-  "Documents Needed": "warning",
-  Processing: "accent",
-  Completed: "success",
-  Rejected: "error",
+const APPLICATION_STATUS_META: Record<
+  ApplicationStatus,
+  { variant: StatusVariant; label: string }
+> = {
+  draft: { variant: "info", label: "Draft" },
+  submitted: { variant: "info", label: "Submitted" },
+  under_review: { variant: "primary", label: "Under Review" },
+  documents_needed: { variant: "warning", label: "Documents Needed" },
+  processing: { variant: "accent", label: "Processing" },
+  completed: { variant: "success", label: "Completed" },
+  rejected: { variant: "error", label: "Rejected" },
+  Submitted: { variant: "info", label: "Submitted" },
+  "Under Review": { variant: "primary", label: "Under Review" },
+  "Documents Needed": { variant: "warning", label: "Documents Needed" },
+  Processing: { variant: "accent", label: "Processing" },
+  Completed: { variant: "success", label: "Completed" },
+  Rejected: { variant: "error", label: "Rejected" },
 };
 
 /**
@@ -103,9 +120,13 @@ export function ApplicationStatusBadge({
   status: ApplicationStatus;
   className?: string;
 }) {
+  const meta = APPLICATION_STATUS_META[status] ?? {
+    variant: "info" as StatusVariant,
+    label: status,
+  };
   return (
-    <StatusBadge variant={APPLICATION_STATUS_VARIANT[status]} className={className}>
-      {status}
+    <StatusBadge variant={meta.variant} className={className}>
+      {meta.label}
     </StatusBadge>
   );
 }

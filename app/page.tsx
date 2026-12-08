@@ -1,8 +1,12 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import { CENTRE_CONFIG } from "@/config/centre";
-import { getCurrentUserWithProfile } from "@/lib/auth/session.server";
+import {
+  getCategories,
+  getPopularServices,
+  getServices,
+} from "@/lib/data-service";
 import { HomeClient } from "@/components/home/HomeClient";
+import { NavbarAuthSlot } from "@/components/auth/NavbarAuthSlot";
 
 export const metadata: Metadata = {
   title: `${CENTRE_CONFIG.centreName} – Akshaya Centre in ${CENTRE_CONFIG.location}`,
@@ -14,12 +18,13 @@ export const metadata: Metadata = {
   },
 };
 
-async function HomeWithUser() {
-  const user = await getCurrentUserWithProfile();
-  return <HomeClient initialUser={user} />;
-}
+export default async function HomePage() {
+  const [categories, popularServices, allServices] = await Promise.all([
+    getCategories(),
+    getPopularServices(),
+    getServices(),
+  ]);
 
-export default function HomePage() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
@@ -43,9 +48,12 @@ export default function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <Suspense fallback={<HomeClient initialUser={null} />}>
-        <HomeWithUser />
-      </Suspense>
+      <HomeClient
+        authSlot={<NavbarAuthSlot />}
+        categories={categories}
+        popularServices={popularServices}
+        allServices={allServices}
+      />
     </>
   );
 }

@@ -3,15 +3,11 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import {
-  createService,
-  getCategories,
-  slugify,
-  updateService,
-  useDataStore,
-} from "@/lib/data-service";
+import { saveServiceAction } from "@/app/actions/services";
+import { slugify } from "@/lib/slug";
 import { formatINR } from "@/lib/format";
 import type {
+  Category,
   DocumentFormat,
   ExtraField,
   ExtraFieldType,
@@ -28,6 +24,7 @@ import {
   ToggleSwitch,
 } from "@/components/ui/Input";
 import { Tabs } from "@/components/ui/Navigation";
+import { Alert } from "@/components/ui/Feedback";
 import { cn } from "@/lib/cn";
 
 const ALL_FORMATS: DocumentFormat[] = ["pdf", "jpg", "png"];
@@ -55,14 +52,20 @@ function createEmptyField(): ExtraField {
   };
 }
 
-export function ServiceFormClient({ existing }: { existing?: Service }) {
-  useDataStore();
+export function ServiceFormClient({
+  categories,
+  existing,
+}: {
+  categories: Category[];
+  existing?: Service;
+}) {
   const router = useRouter();
-  const categories = getCategories();
 
   const [mobileTab, setMobileTab] = useState("edit");
   const [descLangTab, setDescLangTab] = useState("en");
   const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const [nameEn, setNameEn] = useState(existing?.name_en ?? "");
   const [nameMl, setNameMl] = useState(existing?.name_ml ?? "");
@@ -141,7 +144,8 @@ export function ServiceFormClient({ existing }: { existing?: Service }) {
     return copy;
   };
 
-  const validateAndSave = (andPreview: boolean) => {
+  const validateAndSave = async (andPreview: boolean) => {
+    if (saving) return;
     const nextErrors: Record<string, string> = {};
     if (!nameEn.trim()) nextErrors.name_en = "Service name (EN) is required.";
     if (!categoryId) nextErrors.category_id = "Please select a category.";
@@ -153,45 +157,46 @@ export function ServiceFormClient({ existing }: { existing?: Service }) {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    setSaving(true);
+    setSaveError(null);
+
     const cleanedDocs = docs.filter((d) => d.name_en.trim() !== "");
     const cleanedFields = fields.filter((f) => f.label_en.trim() !== "");
 
-    const payload = {
-      slug: slug.trim() || slugify(nameEn),
-      name_en: nameEn.trim(),
-      name_ml: nameMl.trim(),
-      category_id: categoryId,
-      short_description_en: shortDescEn.trim(),
-      short_description_ml: shortDescMl.trim(),
-      full_description_en: fullDescEn.trim(),
-      full_description_ml: fullDescMl.trim(),
-      processing_time: processingTime.trim() || "3–5 working days",
-      fee: {
+    const res = await saveServiceAction(
+      {
+        slug: slug.trim() || slugify(nameEn),
+        name_en: nameEn.trim(),
+        name_ml: nameMl.trim(),
+        category_id: categoryId,
+        short_description_en: shortDescEn.trim(),
+        short_description_ml: shortDescMl.trim(),
+        full_description_en: fullDescEn.trim(),
+        full_description_ml: fullDescMl.trim(),
+        processing_time: processingTime.trim() || "3–5 working days",
         government_fee: govFeeNum,
         service_charge: srvChargeNum,
-        total: totalFee,
-        note: feeNote.trim(),
+        fee_note: feeNote.trim(),
+        required_documents: cleanedDocs,
+        extra_fields: cleanedFields,
+        is_active: isActive,
+        is_popular: isPopular,
       },
-      required_documents: cleanedDocs,
-      extra_fields: cleanedFields,
-      is_active: isActive,
-      is_popular: isPopular,
-    };
+      existing?.id
+    );
+
+    setSaving(false);
+
+    if (!res.ok) {
+      setSaveError(res.error ?? "Could not save service.");
+      return;
+    }
 
     setDirty(false);
-    if (existing) {
-      const updated = updateService(existing.id, payload);
-      router.push(
-        andPreview && updated
-          ? `/services/${updated.slug}`
-          : "/admin/services"
-      );
-    } else {
-      const created = createService(payload);
-      router.push(
-        andPreview ? `/services/${created.slug}` : "/admin/services"
-      );
-    }
+    router.push(
+      andPreview && res.slug ? `/services/${res.slug}` : "/admin/services"
+    );
+    router.refresh();
   };
 
   const selectedCatName =
@@ -200,7 +205,8 @@ export function ServiceFormClient({ existing }: { existing?: Service }) {
   return (
     <AdminShell title={existing ? `Edit: ${existing.name_en}` : "Add New Service"}>
       <div className="space-y-[var(--space-6)]">
-        {/* Mobile/Tablet Edit vs Preview Toggle */}
+        {saveError && <Alert variant="error" title={saveError} />}
+
         <div className="xl:hidden">
           <Tabs
             items={[
@@ -213,14 +219,13 @@ export function ServiceFormClient({ existing }: { existing?: Service }) {
         </div>
 
         <div className="grid grid-cols-1 gap-[var(--space-8)] xl:grid-cols-12 xl:items-start">
-          {/* FORM COLUMN */}
           <div
             className={cn(
               "xl:col-span-7 space-y-[var(--space-6)]",
               mobileTab === "preview" && "hidden xl:block"
             )}
           >
-            {/* a) Basic Info */}
+            {/* Basic Info */}
             <section className="rounded-lg border border-border bg-surface p-[var(--space-6)] space-y-[var(--space-4)]">
               <h2 className="ds-h5 text-navy">Basic Information</h2>
               <div className="grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2">
@@ -345,7 +350,7 @@ export function ServiceFormClient({ existing }: { existing?: Service }) {
               </div>
             </section>
 
-            {/* b) Fees */}
+            {/* Fees */}
             <section className="rounded-lg border border-border bg-surface p-[var(--space-6)] space-y-[var(--space-4)]">
               <h2 className="ds-h5 text-navy">Fees (INR)</h2>
               <div className="grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-3">
@@ -387,7 +392,7 @@ export function ServiceFormClient({ existing }: { existing?: Service }) {
               />
             </section>
 
-            {/* c) Required Documents Builder */}
+            {/* Required Documents Builder */}
             <section className="rounded-lg border border-border bg-surface p-[var(--space-6)] space-y-[var(--space-4)]">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="ds-h5 text-navy">Required Documents</h2>
@@ -566,7 +571,7 @@ export function ServiceFormClient({ existing }: { existing?: Service }) {
               </div>
             </section>
 
-            {/* d) Extra Applicant Fields Builder */}
+            {/* Extra Applicant Fields Builder */}
             <section className="rounded-lg border border-border bg-surface p-[var(--space-6)] space-y-[var(--space-4)]">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="ds-h5 text-navy">Extra Applicant Fields</h2>
@@ -726,14 +731,24 @@ export function ServiceFormClient({ existing }: { existing?: Service }) {
 
             {/* Actions */}
             <div className="flex flex-wrap items-center gap-3">
-              <Button variant="primary" onClick={() => validateAndSave(false)}>
+              <Button
+                variant="primary"
+                loading={saving}
+                disabled={saving}
+                onClick={() => validateAndSave(false)}
+              >
                 Save Service
               </Button>
-              <Button variant="secondary" onClick={() => validateAndSave(true)}>
+              <Button
+                variant="secondary"
+                disabled={saving}
+                onClick={() => validateAndSave(true)}
+              >
                 Save & Preview
               </Button>
               <Button
                 variant="outline"
+                disabled={saving}
                 onClick={() => {
                   if (dirty && !window.confirm("Discard unsaved changes?")) return;
                   router.push("/admin/services");

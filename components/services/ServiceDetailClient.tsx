@@ -10,6 +10,7 @@ import {
   FileText,
   Image as ImageIcon,
   Phone,
+  RefreshCw,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -17,14 +18,14 @@ import { CENTRE_CONFIG } from "@/config/centre";
 import { getRealFooterProps } from "@/config/footer";
 import { Locale, TRANSLATIONS } from "@/config/translations";
 import { cn } from "@/lib/cn";
+import { createClient as createBrowserSupabase } from "@/lib/supabase/client";
 import {
-  createApplication,
-  getCategories,
-  getServiceBySlug,
-  useDataStore,
-} from "@/lib/data-service";
+  createDraftApplicationAction,
+  submitApplicationAction,
+} from "@/app/actions/applications";
+import { compressImageIfNeeded } from "@/lib/image-compress";
 import { formatFileSize, formatINR } from "@/lib/format";
-import type { ApplicationDocument, RequiredDocument } from "@/types/models";
+import type { Category, RequiredDocument, Service } from "@/types/models";
 import type { UserProfile } from "@/lib/auth/session.server";
 import { SectionBadge, StatusBadge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -37,7 +38,7 @@ import {
   Select,
   Textarea,
 } from "@/components/ui/Input";
-import { Alert, EmptyState } from "@/components/ui/Feedback";
+import { Alert, EmptyState, Spinner } from "@/components/ui/Feedback";
 import { Accordion } from "@/components/ui/DataDisplay";
 import {
   Breadcrumbs,
@@ -47,29 +48,34 @@ import {
   NavItem,
 } from "@/components/ui/Navigation";
 
-interface UploadedSlot {
+interface SelectedFileSlot {
+  file: File;
   fileName: string;
   fileType: string;
   fileSize: number;
   previewUrl?: string;
+  uploadState: "pending" | "uploading" | "uploaded" | "error";
+  storagePath?: string;
+  uploadError?: string;
 }
 
 export function ServiceDetailClient({
   slug,
+  service,
+  category,
   initialUser = null,
+  authSlot,
 }: {
   slug: string;
+  service: Service | null;
+  category: Category | null;
   initialUser?: UserProfile | null;
+  authSlot?: React.ReactNode;
 }) {
-  useDataStore();
   const [locale, setLocale] = useState<Locale>("en");
   const t = TRANSLATIONS[locale];
   const isMl = locale === "ml";
   const toggleLocale = () => setLocale((p) => (p === "en" ? "ml" : "en"));
-
-  const service = getServiceBySlug(slug);
-  const categories = getCategories();
-  const category = categories.find((c) => c.id === service?.category_id);
 
   // Form state (prefilled from profile when logged in)
   const [name, setName] = useState(
@@ -78,12 +84,13 @@ export function ServiceDetailClient({
   const [phone, setPhone] = useState(
     initialUser?.phone ? initialUser.phone.replace(/^\+91/, "") : ""
   );
-  const [email, setEmail] = useState("");
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
-  const [uploads, setUploads] = useState<Record<string, UploadedSlot>>({});
+  const [slots, setSlots] = useState<Record<string, SelectedFileSlot>>({});
   const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
   const [declaration, setDeclaration] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
   // Sticky mobile "Apply now" visibility
@@ -120,6 +127,8 @@ export function ServiceDetailClient({
             ctaHref="/#book"
             languageToggleLabel={t.nav.languageToggle}
             onToggleLocale={toggleLocale}
+            authSlot={authSlot}
+            authLabels={t.auth}
           />
         </header>
         <main className="ds-container py-[var(--space-16)] max-w-xl">
@@ -154,7 +163,7 @@ export function ServiceDetailClient({
     : service.full_description_en;
   const categoryName = category
     ? isMl
-      ? category.name_ml
+      ? category.name_ml || category.name_en
       : category.name_en
     : "Service";
 
@@ -187,29 +196,97 @@ export function ServiceDetailClient({
       delete next[doc.id];
       return next;
     });
-    setUploads((prev) => ({
+    setSlots((prev) => ({
       ...prev,
       [doc.id]: {
+        file,
         fileName: file.name,
         fileType: file.type || ext,
         fileSize: file.size,
         previewUrl,
+        uploadState: "pending",
       },
     }));
   };
 
-  const removeUpload = (docId: string) => {
-    setUploads((prev) => {
+  const removeSlot = (docId: string) => {
+    setSlots((prev) => {
       const next = { ...prev };
       delete next[docId];
       return next;
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const errors: Record<string, string> = {};
+  const uploadSingleFile = async (
+    docId: string,
+    slot: SelectedFileSlot,
+    userId: string,
+    applicationId: string
+  ): Promise<{ ok: boolean; storagePath?: string; mimeType?: string; sizeBytes?: number }> => {
+    setSlots((prev) => ({
+      ...prev,
+      [docId]: { ...prev[docId], uploadState: "uploading", uploadError: undefined },
+    }));
 
+    try {
+      const processed = await compressImageIfNeeded(slot.file);
+      const ext = processed.name.split(".").pop()?.toLowerCase() || "bin";
+      const random = Math.random().toString(36).slice(2, 10);
+      const path = `${userId}/${applicationId}/${docId}-${random}.${ext}`;
+
+      const supabase = createBrowserSupabase();
+      const { error } = await supabase.storage
+        .from("application-documents")
+        .upload(path, processed, {
+          contentType: processed.type || slot.fileType,
+          upsert: false,
+        });
+
+      if (error) {
+        setSlots((prev) => ({
+          ...prev,
+          [docId]: {
+            ...prev[docId],
+            uploadState: "error",
+            uploadError: "Upload failed. Please retry.",
+          },
+        }));
+        return { ok: false };
+      }
+
+      setSlots((prev) => ({
+        ...prev,
+        [docId]: {
+          ...prev[docId],
+          uploadState: "uploaded",
+          storagePath: path,
+          fileSize: processed.size,
+        },
+      }));
+      return {
+        ok: true,
+        storagePath: path,
+        mimeType: processed.type || slot.fileType,
+        sizeBytes: processed.size,
+      };
+    } catch {
+      setSlots((prev) => ({
+        ...prev,
+        [docId]: {
+          ...prev[docId],
+          uploadState: "error",
+          uploadError: "Upload failed. Please retry.",
+        },
+      }));
+      return { ok: false };
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+
+    const errors: Record<string, string> = {};
     if (!name.trim()) errors.name = "Please enter your full name.";
     if (!phone.trim() || phone.replace(/\D/g, "").length < 10) {
       errors.phone = "Please enter a valid 10-digit mobile number.";
@@ -220,7 +297,7 @@ export function ServiceDetailClient({
       }
     });
     service.required_documents.forEach((d) => {
-      if (d.is_mandatory && !uploads[d.id]) {
+      if (d.is_mandatory && !slots[d.id]) {
         errors[`doc_${d.id}`] = `Please upload ${d.name_en}.`;
       }
     });
@@ -231,25 +308,89 @@ export function ServiceDetailClient({
     setFormErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
-    const docsPayload: ApplicationDocument[] = Object.entries(uploads).map(
-      ([docId, slot]) => ({
-        document_id: docId,
-        file_name: slot.fileName,
-        file_type: slot.fileType,
-        file_size: slot.fileSize,
-        preview_url: slot.previewUrl,
-        uploaded_at: new Date().toISOString(),
-      })
-    );
+    setSubmitting(true);
+    setSubmitError(null);
 
-    const created = createApplication({
-      service_id: service.id,
-      applicant: { name: name.trim(), phone: phone.trim(), email: email.trim() },
-      field_values: fieldValues,
-      documents: docsPayload,
-    });
+    try {
+      // 1. Create draft application on server
+      const draftRes = await createDraftApplicationAction({
+        serviceId: service.id,
+        applicantName: name.trim(),
+        applicantPhone: phone.trim(),
+        fieldValues,
+      });
 
-    setSubmittedRef(created.reference_no);
+      if (!draftRes.ok || !draftRes.applicationId || !draftRes.userId) {
+        setSubmitError(draftRes.error ?? "Could not start your application.");
+        setSubmitting(false);
+        return;
+      }
+
+      // 2. Upload each selected file directly to private Storage bucket
+      const uploadedDocs: Array<{
+        serviceDocumentId: string;
+        documentNameSnapshot: string;
+        storagePath: string;
+        fileName: string;
+        mimeType: string;
+        sizeBytes: number;
+      }> = [];
+
+      for (const doc of service.required_documents) {
+        const slot = slots[doc.id];
+        if (!slot) continue;
+
+        if (slot.uploadState === "uploaded" && slot.storagePath) {
+          uploadedDocs.push({
+            serviceDocumentId: doc.id,
+            documentNameSnapshot: doc.name_en,
+            storagePath: slot.storagePath,
+            fileName: slot.fileName,
+            mimeType: slot.fileType,
+            sizeBytes: slot.fileSize,
+          });
+          continue;
+        }
+
+        const upRes = await uploadSingleFile(
+          doc.id,
+          slot,
+          draftRes.userId,
+          draftRes.applicationId
+        );
+        if (!upRes.ok || !upRes.storagePath) {
+          setSubmitError("One or more files failed to upload. Please retry.");
+          setSubmitting(false);
+          return;
+        }
+        uploadedDocs.push({
+          serviceDocumentId: doc.id,
+          documentNameSnapshot: doc.name_en,
+          storagePath: upRes.storagePath,
+          fileName: slot.fileName,
+          mimeType: upRes.mimeType ?? slot.fileType,
+          sizeBytes: upRes.sizeBytes ?? slot.fileSize,
+        });
+      }
+
+      // 3. Finalize submission on server
+      const submitRes = await submitApplicationAction({
+        applicationId: draftRes.applicationId,
+        documents: uploadedDocs,
+      });
+
+      if (!submitRes.ok) {
+        setSubmitError(submitRes.error ?? "Could not submit your application.");
+        setSubmitting(false);
+        return;
+      }
+
+      setSubmittedRef(submitRes.referenceNo ?? draftRes.referenceNo ?? "Submitted");
+    } catch {
+      setSubmitError("Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -269,7 +410,7 @@ export function ServiceDetailClient({
           ctaHref="#apply-form"
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
-          user={initialUser ? { username: initialUser.username, role: initialUser.role } : null}
+          authSlot={authSlot}
           authLabels={t.auth}
         />
       </header>
@@ -434,36 +575,32 @@ export function ServiceDetailClient({
                 Your reference number is{" "}
                 <strong className="font-bold text-navy">{submittedRef}</strong>.
               </p>
-              <p className="ds-small text-text-muted">
-                You can track this application after logging in.
-              </p>
               <div className="flex flex-wrap gap-3 pt-2">
+                <Link
+                  href="/account"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-pill bg-navy px-6 ds-small font-semibold text-surface"
+                >
+                  <span>View my applications</span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Link>
                 <Button
                   variant="outline"
                   onClick={() => {
                     setSubmittedRef(null);
-                    setName("");
-                    setPhone("");
-                    setEmail("");
                     setFieldValues({});
-                    setUploads({});
+                    setSlots({});
                     setDeclaration(false);
                   }}
                 >
                   Submit another application
                 </Button>
-                <Link
-                  href="/services"
-                  className="inline-flex min-h-12 items-center rounded-pill bg-navy px-5 ds-small font-semibold text-surface"
-                >
-                  Back to Services
-                </Link>
               </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} noValidate className="space-y-[var(--space-6)]">
-              {/* Applicant Details */}
-              <div className="grid grid-cols-1 gap-[var(--space-4)] md:grid-cols-3">
+              {submitError && <Alert variant="error" title={submitError} />}
+
+              <div className="grid grid-cols-1 gap-[var(--space-4)] md:grid-cols-2">
                 <Input
                   label="Full Name"
                   placeholder="Enter your name"
@@ -475,21 +612,14 @@ export function ServiceDetailClient({
                 <PhoneInput
                   label="Mobile Number"
                   placeholder="98765 43210"
+                  inputMode="numeric"
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   errorMessage={formErrors.phone}
                 />
-                <Input
-                  label="Email (Optional)"
-                  type="email"
-                  placeholder="name@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
               </div>
 
-              {/* Dynamic Extra Fields */}
               {service.extra_fields.length > 0 && (
                 <div className="grid grid-cols-1 gap-[var(--space-4)] md:grid-cols-2 border-t border-border pt-[var(--space-6)]">
                   {service.extra_fields.map((field) => {
@@ -546,16 +676,24 @@ export function ServiceDetailClient({
                 </div>
               )}
 
-              {/* Document Upload Slots */}
               {service.required_documents.length > 0 && (
                 <div className="space-y-[var(--space-4)] border-t border-border pt-[var(--space-6)]">
                   <h3 className="ds-h5 text-navy">Upload Documents</h3>
                   <div className="grid grid-cols-1 gap-[var(--space-4)] md:grid-cols-2">
                     {service.required_documents.map((doc) => {
-                      const slot = uploads[doc.id];
-                      const err = uploadErrors[doc.id] || formErrors[`doc_${doc.id}`];
+                      const slot = slots[doc.id];
+                      const err =
+                        uploadErrors[doc.id] ||
+                        slot?.uploadError ||
+                        formErrors[`doc_${doc.id}`];
                       const acceptAttr = doc.accepted_formats
-                        .map((f) => (f === "jpg" ? ".jpg,.jpeg,image/jpeg" : f === "png" ? ".png,image/png" : ".pdf,application/pdf"))
+                        .map((f) =>
+                          f === "jpg"
+                            ? ".jpg,.jpeg,image/jpeg"
+                            : f === "png"
+                            ? ".png,image/png"
+                            : ".pdf,application/pdf"
+                        )
                         .join(",");
 
                       return (
@@ -587,16 +725,30 @@ export function ServiceDetailClient({
                                   <div className="ds-small font-medium text-navy truncate">
                                     {slot.fileName}
                                   </div>
-                                  <div className="ds-caption text-text-muted">
-                                    {formatFileSize(slot.fileSize)}
+                                  <div className="ds-caption text-text-muted flex items-center gap-2">
+                                    <span>{formatFileSize(slot.fileSize)}</span>
+                                    {slot.uploadState === "uploading" && (
+                                      <span className="inline-flex items-center gap-1 text-primary-600">
+                                        <Spinner size={12} /> Uploading…
+                                      </span>
+                                    )}
+                                    {slot.uploadState === "uploaded" && (
+                                      <span className="text-success font-medium">Uploaded</span>
+                                    )}
+                                    {slot.uploadState === "error" && (
+                                      <span className="text-error font-medium inline-flex items-center gap-1">
+                                        <RefreshCw size={12} /> Failed
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               </div>
                               <button
                                 type="button"
-                                onClick={() => removeUpload(doc.id)}
+                                disabled={submitting}
+                                onClick={() => removeSlot(doc.id)}
                                 aria-label={`Remove ${doc.name_en}`}
-                                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-pill border border-border bg-surface text-error hover:bg-error-bg cursor-pointer"
+                                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-pill border border-border bg-surface text-error hover:bg-error-bg cursor-pointer disabled:opacity-40"
                               >
                                 <X size={16} />
                               </button>
@@ -629,7 +781,6 @@ export function ServiceDetailClient({
                 </div>
               )}
 
-              {/* Declaration */}
               <div className="border-t border-border pt-[var(--space-4)] space-y-2">
                 <Checkbox
                   label="I confirm the information and documents are correct"
@@ -642,15 +793,21 @@ export function ServiceDetailClient({
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <Button type="submit" variant="primary" size="lg" className="w-full sm:w-auto justify-between sm:justify-center">
-                  Submit Application
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  loading={submitting}
+                  disabled={submitting}
+                  className="w-full sm:w-auto justify-between sm:justify-center"
+                >
+                  {submitting ? "Submitting..." : "Submit Application"}
                 </Button>
               </div>
             </form>
           )}
         </section>
 
-        {/* f) Generic FAQ */}
         <section className="space-y-[var(--space-4)]">
           <Heading as="h2" variant="h3">
             Common Questions
@@ -665,7 +822,6 @@ export function ServiceDetailClient({
         </section>
       </main>
 
-      {/* Sticky mobile Apply now button when form is not in view */}
       {!formInView && !submittedRef && (
         <div className="fixed inset-x-0 bottom-16 z-30 px-4 pb-2 md:hidden pointer-events-none">
           <a
@@ -680,7 +836,7 @@ export function ServiceDetailClient({
 
       <div className="ds-container pb-[var(--space-8)]">
         <Footer
-          {...getRealFooterProps(t)}
+          {...getRealFooterProps(t, { locale })}
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
         />

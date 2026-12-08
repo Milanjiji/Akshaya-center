@@ -1,298 +1,467 @@
-"use client";
+import "server-only";
 
-import { useSyncExternalStore } from "react";
-import type { ApplicationStatus } from "@/components/ui/Badge";
-import {
-  SEED_APPLICATIONS,
-  SEED_CATEGORIES,
-  SEED_SERVICES,
-} from "@/data/mock-data";
+import { cacheLife, cacheTag } from "next/cache";
+import { createPublicAnonClient } from "@/lib/supabase/public";
+import { createClient } from "@/lib/supabase/server";
 import type {
-  Application,
+  AdminApplication,
   ApplicationDocument,
   Category,
+  CustomerApplication,
+  DbApplicationStatus,
+  DocumentFormat,
+  ExtraField,
+  RequiredDocument,
   Service,
+  StatusHistoryEntry,
 } from "@/types/models";
 
-interface StoreState {
-  categories: Category[];
-  services: Service[];
-  applications: Application[];
-}
-
-let state: StoreState = {
-  categories: [...SEED_CATEGORIES],
-  services: [...SEED_SERVICES],
-  applications: [...SEED_APPLICATIONS],
-};
-
-const listeners = new Set<() => void>();
-
-function emit() {
-  listeners.forEach((l) => l());
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-function getSnapshot(): StoreState {
-  return state;
-}
-
-export function useDataStore(): StoreState {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
-
-export function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-");
-}
-
 /* --------------------------------------------------------------------------
-   CATEGORIES
+   ROW MAPPERS
    -------------------------------------------------------------------------- */
 
-export function getCategories(): Category[] {
-  return [...state.categories].sort((a, b) => a.sort_order - b.sort_order);
-}
-
-export function createCategory(
-  input: Omit<Category, "id" | "sort_order">
-): Category {
-  const maxOrder = state.categories.reduce(
-    (max, c) => Math.max(max, c.sort_order),
-    0
-  );
-  const created: Category = {
-    ...input,
-    id: `cat-${Date.now()}`,
-    sort_order: maxOrder + 1,
-  };
-  state = { ...state, categories: [...state.categories, created] };
-  emit();
-  return created;
-}
-
-export function updateCategory(
-  id: string,
-  patch: Partial<Omit<Category, "id">>
-): Category | null {
-  const existing = state.categories.find((c) => c.id === id);
-  if (!existing) return null;
-  const updated = { ...existing, ...patch };
-  state = {
-    ...state,
-    categories: state.categories.map((c) => (c.id === id ? updated : c)),
-  };
-  emit();
-  return updated;
-}
-
-export function reorderCategories(id: string, direction: "up" | "down"): void {
-  const sorted = getCategories();
-  const idx = sorted.findIndex((c) => c.id === id);
-  if (idx === -1) return;
-  const targetIdx = direction === "up" ? idx - 1 : idx + 1;
-  if (targetIdx < 0 || targetIdx >= sorted.length) return;
-
-  const swapped = [...sorted];
-  const [moved] = swapped.splice(idx, 1);
-  swapped.splice(targetIdx, 0, moved);
-
-  const reindexed = swapped.map((cat, i) => ({ ...cat, sort_order: i + 1 }));
-  state = { ...state, categories: reindexed };
-  emit();
-}
-
-export function deleteCategory(id: string): { ok: boolean; error?: string } {
-  const inUse = state.services.some((s) => s.category_id === id);
-  if (inUse) {
-    return {
-      ok: false,
-      error:
-        "Cannot delete this category because one or more services still use it. Reassign or delete those services first.",
-    };
-  }
-  state = {
-    ...state,
-    categories: state.categories.filter((c) => c.id !== id),
-  };
-  emit();
-  return { ok: true };
-}
-
-/* --------------------------------------------------------------------------
-   SERVICES
-   -------------------------------------------------------------------------- */
-
-export function getServices(opts?: { activeOnly?: boolean }): Service[] {
-  const list = opts?.activeOnly
-    ? state.services.filter((s) => s.is_active)
-    : state.services;
-  return [...list];
-}
-
-export function getServiceBySlug(slug: string): Service | undefined {
-  return state.services.find((s) => s.slug === slug);
-}
-
-export function getServiceById(id: string): Service | undefined {
-  return state.services.find((s) => s.id === id);
-}
-
-export function createService(
-  input: Omit<Service, "id" | "created_at" | "updated_at">
+function mapServiceRow(
+  row: Record<string, unknown>,
+  docs: RequiredDocument[]
 ): Service {
-  const now = new Date().toISOString();
-  const baseSlug = input.slug?.trim() || slugify(input.name_en) || `service-${Date.now()}`;
-  const slugExists = state.services.some((s) => s.slug === baseSlug);
-  const uniqueSlug = slugExists ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
-
-  const created: Service = {
-    ...input,
-    id: `srv-${Date.now()}`,
-    slug: uniqueSlug,
-    created_at: now,
-    updated_at: now,
+  const govFee = Number(row.government_fee ?? 0);
+  const srvCharge = Number(row.service_charge ?? 0);
+  return {
+    id: String(row.id),
+    slug: String(row.slug),
+    name_en: String(row.name_en ?? ""),
+    name_ml: String(row.name_ml ?? ""),
+    category_id: String(row.category_id),
+    short_description_en: String(row.short_description_en ?? ""),
+    short_description_ml: String(row.short_description_ml ?? ""),
+    full_description_en: String(row.full_description_en ?? ""),
+    full_description_ml: String(row.full_description_ml ?? ""),
+    processing_time: String(row.processing_time ?? "3–5 working days"),
+    fee: {
+      government_fee: govFee,
+      service_charge: srvCharge,
+      total: govFee + srvCharge,
+      note: String(row.fee_note ?? ""),
+    },
+    required_documents: docs,
+    extra_fields: Array.isArray(row.extra_fields)
+      ? (row.extra_fields as ExtraField[])
+      : [],
+    is_active: Boolean(row.is_active),
+    is_popular: Boolean(row.is_popular),
+    sort_order: Number(row.sort_order ?? 0),
+    created_at: String(row.created_at ?? ""),
+    updated_at: String(row.updated_at ?? ""),
   };
-  state = { ...state, services: [created, ...state.services] };
-  emit();
-  return created;
 }
 
-export function updateService(
-  id: string,
-  patch: Partial<Omit<Service, "id" | "created_at">>
-): Service | null {
-  const existing = state.services.find((s) => s.id === id);
-  if (!existing) return null;
-  const updated: Service = {
-    ...existing,
-    ...patch,
-    updated_at: new Date().toISOString(),
+function mapDocRow(row: Record<string, unknown>): RequiredDocument {
+  return {
+    id: String(row.id),
+    service_id: row.service_id ? String(row.service_id) : undefined,
+    name_en: String(row.name_en ?? ""),
+    name_ml: String(row.name_ml ?? ""),
+    description: String(row.description ?? ""),
+    is_mandatory: Boolean(row.is_mandatory),
+    accepted_formats: Array.isArray(row.accepted_formats)
+      ? (row.accepted_formats as DocumentFormat[])
+      : ["pdf", "jpg", "png"],
+    max_size_mb: Number(row.max_size_mb ?? 5),
+    sort_order: Number(row.sort_order ?? 0),
   };
-  state = {
-    ...state,
-    services: state.services.map((s) => (s.id === id ? updated : s)),
-  };
-  emit();
-  return updated;
-}
-
-export function duplicateService(id: string): Service | null {
-  const existing = state.services.find((s) => s.id === id);
-  if (!existing) return null;
-  const copyName = `${existing.name_en} (Copy)`;
-  return createService({
-    ...existing,
-    name_en: copyName,
-    name_ml: existing.name_ml ? `${existing.name_ml} (പകർപ്പ്)` : "",
-    slug: slugify(copyName),
-    is_active: false,
-  });
-}
-
-export function deleteService(id: string): void {
-  state = {
-    ...state,
-    services: state.services.filter((s) => s.id !== id),
-  };
-  emit();
 }
 
 /* --------------------------------------------------------------------------
-   APPLICATIONS
+   PUBLIC CACHED READS (tag: 'services')
    -------------------------------------------------------------------------- */
 
-export function getApplications(): Application[] {
-  return [...state.applications].sort(
-    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+export async function getCategories(): Promise<Category[]> {
+  "use cache";
+  cacheTag("services");
+  cacheLife("minutes");
+
+  try {
+    const supabase = createPublicAnonClient();
+    const { data, error } = await supabase
+      .from("categories")
+      .select("id, slug, name_en, name_ml, icon, sort_order, is_active")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true });
+
+    if (error || !data) {
+      if (error) console.error("[getCategories]", error.message);
+      return [];
+    }
+    return data as Category[];
+  } catch {
+    return [];
+  }
+}
+
+export async function getServices(): Promise<Service[]> {
+  "use cache";
+  cacheTag("services");
+  cacheLife("minutes");
+
+  try {
+    const supabase = createPublicAnonClient();
+    const [{ data: srvRows, error: srvErr }, { data: docRows, error: docErr }] =
+      await Promise.all([
+        supabase
+          .from("services")
+          .select("*")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true }),
+        supabase
+          .from("service_documents")
+          .select("*")
+          .order("sort_order", { ascending: true }),
+      ]);
+
+    if (srvErr || !srvRows) {
+      if (srvErr) console.error("[getServices]", srvErr.message);
+      return [];
+    }
+    if (docErr) {
+      console.error("[getServices docs]", docErr.message);
+    }
+
+    const docsByService = new Map<string, RequiredDocument[]>();
+    (docRows ?? []).forEach((d) => {
+      const mapped = mapDocRow(d as Record<string, unknown>);
+      if (!mapped.service_id) return;
+      const list = docsByService.get(mapped.service_id) ?? [];
+      list.push(mapped);
+      docsByService.set(mapped.service_id, list);
+    });
+
+    return srvRows.map((row) =>
+      mapServiceRow(
+        row as Record<string, unknown>,
+        docsByService.get(String(row.id)) ?? []
+      )
+    );
+  } catch {
+    return [];
+  }
+}
+
+export async function getPopularServices(): Promise<Service[]> {
+  const all = await getServices();
+  const popular = all.filter((s) => s.is_popular);
+  return popular.length > 0 ? popular : all.slice(0, 6);
+}
+
+export async function getServiceBySlug(slug: string): Promise<Service | null> {
+  "use cache";
+  cacheTag("services");
+  cacheLife("minutes");
+
+  try {
+    const supabase = createPublicAnonClient();
+    const { data: srv, error } = await supabase
+      .from("services")
+      .select("*")
+      .eq("slug", slug)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (error || !srv) return null;
+
+    const { data: docs } = await supabase
+      .from("service_documents")
+      .select("*")
+      .eq("service_id", srv.id)
+      .order("sort_order", { ascending: true });
+
+    return mapServiceRow(
+      srv as Record<string, unknown>,
+      (docs ?? []).map((d) => mapDocRow(d as Record<string, unknown>))
+    );
+  } catch {
+    return null;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   ADMIN READS (never cached, authenticated server client + RLS)
+   -------------------------------------------------------------------------- */
+
+export async function getAdminCategories(): Promise<Category[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("categories")
+    .select("*")
+    .order("sort_order", { ascending: true });
+  if (error || !data) return [];
+  return data as Category[];
+}
+
+export async function getAdminServices(): Promise<Service[]> {
+  const supabase = await createClient();
+  const [{ data: srvRows }, { data: docRows }] = await Promise.all([
+    supabase
+      .from("services")
+      .select("*")
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("service_documents")
+      .select("*")
+      .order("sort_order", { ascending: true }),
+  ]);
+
+  if (!srvRows) return [];
+
+  const docsByService = new Map<string, RequiredDocument[]>();
+  (docRows ?? []).forEach((d) => {
+    const mapped = mapDocRow(d as Record<string, unknown>);
+    if (!mapped.service_id) return;
+    const list = docsByService.get(mapped.service_id) ?? [];
+    list.push(mapped);
+    docsByService.set(mapped.service_id, list);
+  });
+
+  return srvRows.map((row) =>
+    mapServiceRow(
+      row as Record<string, unknown>,
+      docsByService.get(String(row.id)) ?? []
+    )
   );
 }
 
-export function getApplicationById(id: string): Application | undefined {
-  return state.applications.find((a) => a.id === id);
+export async function getServiceById(id: string): Promise<Service | null> {
+  const supabase = await createClient();
+  const { data: srv, error } = await supabase
+    .from("services")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error || !srv) return null;
+
+  const { data: docs } = await supabase
+    .from("service_documents")
+    .select("*")
+    .eq("service_id", srv.id)
+    .order("sort_order", { ascending: true });
+
+  return mapServiceRow(
+    srv as Record<string, unknown>,
+    (docs ?? []).map((d) => mapDocRow(d as Record<string, unknown>))
+  );
 }
 
-export function createApplication(input: {
-  service_id: string;
-  applicant: { name: string; phone: string; email: string };
-  field_values: Record<string, string>;
+/* --------------------------------------------------------------------------
+   CUSTOMER APPLICATION READS (my_applications view excludes internal_note)
+   -------------------------------------------------------------------------- */
+
+export async function getMyApplications(): Promise<CustomerApplication[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("my_applications")
+    .select("*")
+    .neq("status", "draft")
+    .order("submitted_at", { ascending: false });
+
+  if (error || !data) return [];
+  return data as CustomerApplication[];
+}
+
+export async function getMyApplicationDetail(id: string): Promise<{
+  application: CustomerApplication;
   documents: ApplicationDocument[];
-}): Application {
-  const now = new Date().toISOString();
-  const nextNum = 101 + state.applications.length;
-  const ref = `AKS-2026-${String(nextNum).padStart(5, "0")}`;
+  history: StatusHistoryEntry[];
+} | null> {
+  const supabase = await createClient();
+  const { data: app, error } = await supabase
+    .from("my_applications")
+    .select("*")
+    .eq("id", id)
+    .neq("status", "draft")
+    .maybeSingle();
 
-  const created: Application = {
-    id: `app-${Date.now()}`,
-    reference_no: ref,
-    service_id: input.service_id,
-    applicant: input.applicant,
-    field_values: input.field_values,
-    documents: input.documents,
-    status: "Submitted",
-    status_history: [
-      {
-        status: "Submitted",
-        note: "Application submitted via online form.",
-        changed_at: now,
-        changed_by: "Applicant",
-      },
-    ],
-    admin_note_to_applicant: "",
-    internal_note: "",
-    created_at: now,
-    updated_at: now,
+  if (error || !app) return null;
+
+  const [{ data: docs }, { data: history }] = await Promise.all([
+    supabase
+      .from("application_documents")
+      .select("id, application_id, service_document_id, document_name_snapshot, storage_path, file_name, mime_type, size_bytes, uploaded_at")
+      .eq("application_id", id)
+      .order("uploaded_at", { ascending: true }),
+    supabase
+      .from("application_status_history")
+      .select("id, application_id, status, note, changed_by, changed_at")
+      .eq("application_id", id)
+      .order("changed_at", { ascending: true }),
+  ]);
+
+  return {
+    application: app as CustomerApplication,
+    documents: (docs ?? []) as ApplicationDocument[],
+    history: (history ?? []) as StatusHistoryEntry[],
   };
-
-  state = { ...state, applications: [created, ...state.applications] };
-  emit();
-  return created;
 }
 
-export function updateApplicationStatus(
-  id: string,
-  input: {
-    status: ApplicationStatus;
-    admin_note_to_applicant: string;
-    internal_note: string;
+/* --------------------------------------------------------------------------
+   ADMIN APPLICATION READS (DB-level filtering & pagination, excludes drafts)
+   -------------------------------------------------------------------------- */
+
+export async function getAdminDashboardStats(): Promise<{
+  total: number;
+  newToday: number;
+  underReview: number;
+  docsNeeded: number;
+  completedMonth: number;
+  recent: AdminApplication[];
+}> {
+  const supabase = await createClient();
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const monthStart = new Date(todayStart.getFullYear(), todayStart.getMonth(), 1);
+
+  const [
+    { count: total },
+    { count: newToday },
+    { count: underReview },
+    { count: docsNeeded },
+    { count: completedMonth },
+    { data: recent },
+  ] = await Promise.all([
+    supabase
+      .from("applications")
+      .select("*", { count: "exact", head: true })
+      .neq("status", "draft"),
+    supabase
+      .from("applications")
+      .select("*", { count: "exact", head: true })
+      .neq("status", "draft")
+      .gte("submitted_at", todayStart.toISOString()),
+    supabase
+      .from("applications")
+      .select("*", { count: "exact", head: true })
+      .eq("status", "under_review"),
+    supabase
+      .from("applications")
+      .select("*", { count: "exact", head: true })
+      .eq("status", "documents_needed"),
+    supabase
+      .from("applications")
+      .select("*", { count: "exact", head: true })
+      .eq("status", "completed")
+      .gte("updated_at", monthStart.toISOString()),
+    supabase
+      .from("applications")
+      .select("*")
+      .neq("status", "draft")
+      .order("submitted_at", { ascending: false })
+      .limit(6),
+  ]);
+
+  return {
+    total: total ?? 0,
+    newToday: newToday ?? 0,
+    underReview: underReview ?? 0,
+    docsNeeded: docsNeeded ?? 0,
+    completedMonth: completedMonth ?? 0,
+    recent: (recent ?? []) as AdminApplication[],
+  };
+}
+
+export async function getAdminApplications(params: {
+  status?: string;
+  serviceId?: string;
+  query?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<{
+  rows: AdminApplication[];
+  totalCount: number;
+  statusCounts: Record<string, number>;
+}> {
+  const supabase = await createClient();
+  const page = Math.max(1, params.page ?? 1);
+  const pageSize = params.pageSize ?? 10;
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+
+  let q = supabase
+    .from("applications")
+    .select("*", { count: "exact" })
+    .neq("status", "draft")
+    .order("submitted_at", { ascending: false });
+
+  if (params.status && params.status !== "all") {
+    q = q.eq("status", params.status);
   }
-): Application | null {
-  const existing = state.applications.find((a) => a.id === id);
-  if (!existing) return null;
-  const now = new Date().toISOString();
-  const historyNote =
-    input.admin_note_to_applicant.trim() ||
-    `Status updated to ${input.status}.`;
+  if (params.serviceId && params.serviceId !== "all") {
+    q = q.eq("service_id", params.serviceId);
+  }
+  if (params.dateFrom) {
+    q = q.gte("submitted_at", `${params.dateFrom}T00:00:00Z`);
+  }
+  if (params.dateTo) {
+    q = q.lte("submitted_at", `${params.dateTo}T23:59:59Z`);
+  }
+  if (params.query?.trim()) {
+    const term = params.query.trim();
+    q = q.or(
+      `reference_no.ilike.%${term}%,applicant_name.ilike.%${term}%,applicant_phone.ilike.%${term}%`
+    );
+  }
 
-  const updated: Application = {
-    ...existing,
-    status: input.status,
-    admin_note_to_applicant: input.admin_note_to_applicant,
-    internal_note: input.internal_note,
-    updated_at: now,
-    status_history: [
-      ...existing.status_history,
-      {
-        status: input.status,
-        note: historyNote,
-        changed_at: now,
-        changed_by: "Admin",
-      },
-    ],
-  };
+  const [{ data, count }, { data: allStatuses }] = await Promise.all([
+    q.range(from, to),
+    supabase.from("applications").select("status").neq("status", "draft"),
+  ]);
 
-  state = {
-    ...state,
-    applications: state.applications.map((a) => (a.id === id ? updated : a)),
+  const statusCounts: Record<string, number> = { all: 0 };
+  (allStatuses ?? []).forEach((r) => {
+    const st = String(r.status);
+    statusCounts.all = (statusCounts.all ?? 0) + 1;
+    statusCounts[st] = (statusCounts[st] ?? 0) + 1;
+  });
+
+  return {
+    rows: (data ?? []) as AdminApplication[],
+    totalCount: count ?? 0,
+    statusCounts,
   };
-  emit();
-  return updated;
 }
+
+export async function getApplicationById(id: string): Promise<{
+  application: AdminApplication;
+  documents: ApplicationDocument[];
+  history: StatusHistoryEntry[];
+} | null> {
+  const supabase = await createClient();
+  const { data: app, error } = await supabase
+    .from("applications")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error || !app) return null;
+
+  const [{ data: docs }, { data: history }] = await Promise.all([
+    supabase
+      .from("application_documents")
+      .select("*")
+      .eq("application_id", id)
+      .order("uploaded_at", { ascending: true }),
+    supabase
+      .from("application_status_history")
+      .select("*")
+      .eq("application_id", id)
+      .order("changed_at", { ascending: true }),
+  ]);
+
+  return {
+    application: app as AdminApplication,
+    documents: (docs ?? []) as ApplicationDocument[],
+    history: (history ?? []) as StatusHistoryEntry[],
+  };
+}
+
+export type { DbApplicationStatus };

@@ -1,10 +1,24 @@
 import { CENTRE_CONFIG } from "@/config/centre";
-import type { TranslationContent } from "@/config/translations";
+import type { Locale, TranslationContent } from "@/config/translations";
+import type { Service } from "@/types/models";
 import type { FooterProps } from "@/components/ui/Navigation";
 
 export function getRealFooterProps(
-  t: TranslationContent
+  t: TranslationContent,
+  options?: { services?: Service[]; locale?: Locale }
 ): Omit<FooterProps, "languageToggleLabel" | "onToggleLocale" | "className"> {
+  const isMl = options?.locale === "ml";
+  const dynamicServiceLinks =
+    options?.services && options.services.length > 0
+      ? options.services.slice(0, 4).map((s) => ({
+          label: isMl ? s.name_ml || s.name_en : s.name_en,
+          href: `/services/${s.slug}`,
+        }))
+      : t.services.items.slice(0, 4).map((s) => ({
+          label: s.title,
+          href: "/services",
+        }));
+
   return {
     brandName: CENTRE_CONFIG.centreName,
     brandSubtitle: CENTRE_CONFIG.centreSubtitle,
@@ -23,10 +37,7 @@ export function getRealFooterProps(
       {
         id: "popular-services",
         title: t.footer.servicesLinksTitle,
-        links: t.services.items.slice(0, 4).map((s) => ({
-          label: s.title,
-          href: "/services",
-        })),
+        links: dynamicServiceLinks,
       },
     ],
     contactTitle: t.footer.contactTitle,

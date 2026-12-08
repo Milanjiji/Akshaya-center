@@ -1,24 +1,37 @@
-import type { ApplicationStatus } from "@/components/ui/Badge";
-
 export type DocumentFormat = "pdf" | "jpg" | "png";
 export type ExtraFieldType = "text" | "number" | "date" | "select" | "textarea";
 
+export type DbApplicationStatus =
+  | "draft"
+  | "submitted"
+  | "under_review"
+  | "documents_needed"
+  | "processing"
+  | "completed"
+  | "rejected";
+
 export interface Category {
   id: string;
+  slug: string;
   name_en: string;
   name_ml: string;
   icon: string;
   sort_order: number;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface RequiredDocument {
   id: string;
+  service_id?: string;
   name_en: string;
   name_ml: string;
   description: string;
   is_mandatory: boolean;
   accepted_formats: DocumentFormat[];
   max_size_mb: number;
+  sort_order?: number;
 }
 
 export interface ExtraField {
@@ -53,41 +66,49 @@ export interface Service {
   extra_fields: ExtraField[];
   is_active: boolean;
   is_popular: boolean;
+  sort_order: number;
   created_at: string;
   updated_at: string;
 }
 
 export interface ApplicationDocument {
-  document_id: string;
+  id: string;
+  application_id: string;
+  service_document_id: string | null;
+  document_name_snapshot: string;
+  storage_path: string;
   file_name: string;
-  file_type: string;
-  file_size: number;
-  preview_url?: string;
+  mime_type: string;
+  size_bytes: number;
   uploaded_at: string;
 }
 
 export interface StatusHistoryEntry {
-  status: ApplicationStatus;
+  id: string;
+  application_id: string;
+  status: DbApplicationStatus;
   note: string;
+  changed_by: string | null;
   changed_at: string;
-  changed_by: string;
 }
 
-export interface Application {
+export interface CustomerApplication {
   id: string;
   reference_no: string;
+  user_id: string;
   service_id: string;
-  applicant: {
-    name: string;
-    phone: string;
-    email: string;
-  };
+  service_name_snapshot: string;
+  fee_snapshot: number;
+  applicant_name: string;
+  applicant_phone: string;
   field_values: Record<string, string>;
-  documents: ApplicationDocument[];
-  status: ApplicationStatus;
-  status_history: StatusHistoryEntry[];
-  admin_note_to_applicant: string;
-  internal_note: string;
+  status: DbApplicationStatus;
+  note_to_applicant: string;
+  submitted_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface AdminApplication extends CustomerApplication {
+  internal_note: string;
 }

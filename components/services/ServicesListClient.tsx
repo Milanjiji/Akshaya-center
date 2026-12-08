@@ -2,12 +2,13 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Clock, FileCheck2, Phone } from "lucide-react";
 import { CENTRE_CONFIG } from "@/config/centre";
 import { getRealFooterProps } from "@/config/footer";
 import { Locale, TRANSLATIONS } from "@/config/translations";
 import { cn } from "@/lib/cn";
-import { getCategories, getServices, useDataStore } from "@/lib/data-service";
+import type { Category, Service } from "@/types/models";
 import { formatINR } from "@/lib/format";
 import { getCategoryIcon } from "@/lib/service-icons";
 import { SectionBadge } from "@/components/ui/Badge";
@@ -23,32 +24,43 @@ import {
   Tabs,
 } from "@/components/ui/Navigation";
 
-import type { UserProfile } from "@/lib/auth/session.server";
-
-export function ServicesListClient({ initialUser = null }: { initialUser?: UserProfile | null }) {
-  useDataStore();
+export function ServicesListClient({
+  authSlot,
+  categories = [],
+  services = [],
+  initialCategorySlug = "all",
+}: {
+  authSlot?: React.ReactNode;
+  categories?: Category[];
+  services?: Service[];
+  initialCategorySlug?: string;
+}) {
+  const router = useRouter();
   const [locale, setLocale] = useState<Locale>("en");
   const [query, setQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [selectedCategorySlug, setSelectedCategorySlug] =
+    useState(initialCategorySlug);
 
   const t = TRANSLATIONS[locale];
   const isMl = locale === "ml";
   const toggleLocale = () => setLocale((p) => (p === "en" ? "ml" : "en"));
 
-  const categories = getCategories();
-  const activeServices = getServices({ activeOnly: true });
-
   const categoryMap = useMemo(() => {
-    const map = new Map<string, (typeof categories)[number]>();
+    const map = new Map<string, Category>();
     categories.forEach((c) => map.set(c.id, c));
     return map;
   }, [categories]);
 
+  const selectedCategoryObj = categories.find(
+    (c) => c.slug === selectedCategorySlug
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return activeServices.filter((s) => {
+    return services.filter((s) => {
       const matchesCat =
-        selectedCategory === "all" || s.category_id === selectedCategory;
+        selectedCategorySlug === "all" ||
+        (selectedCategoryObj && s.category_id === selectedCategoryObj.id);
       if (!matchesCat) return false;
       if (!q) return true;
       return (
@@ -58,7 +70,7 @@ export function ServicesListClient({ initialUser = null }: { initialUser?: UserP
         s.short_description_ml.toLowerCase().includes(q)
       );
     });
-  }, [activeServices, query, selectedCategory]);
+  }, [services, query, selectedCategorySlug, selectedCategoryObj]);
 
   const navItems: NavItem[] = [
     { label: t.nav.links.home, href: "/" },
@@ -71,10 +83,17 @@ export function ServicesListClient({ initialUser = null }: { initialUser?: UserP
   const tabItems = [
     { id: "all", label: isMl ? "എല്ലാം" : "All" },
     ...categories.map((c) => ({
-      id: c.id,
-      label: isMl ? c.name_ml : c.name_en,
+      id: c.slug,
+      label: isMl ? c.name_ml || c.name_en : c.name_en,
     })),
   ];
+
+  const handleCategoryChange = (slug: string) => {
+    setSelectedCategorySlug(slug);
+    router.replace(slug === "all" ? "/services" : `/services?category=${slug}`, {
+      scroll: false,
+    });
+  };
 
   return (
     <div
@@ -95,13 +114,12 @@ export function ServicesListClient({ initialUser = null }: { initialUser?: UserP
           onToggleLocale={toggleLocale}
           openMenuLabel={t.nav.openMenu}
           closeMenuLabel={t.nav.closeMenu}
-          user={initialUser ? { username: initialUser.username, role: initialUser.role } : null}
+          authSlot={authSlot}
           authLabels={t.auth}
         />
       </header>
 
       <main className="ds-container py-[var(--space-8)] sm:py-[var(--space-12)] space-y-[var(--space-8)]">
-        {/* Page Header */}
         <section className="rounded-lg bg-primary-50 px-[var(--space-6)] py-[var(--space-8)] sm:px-[var(--space-12)] space-y-[var(--space-4)]">
           <SectionBadge>{isMl ? "സേവനങ്ങൾ" : "Services"}</SectionBadge>
           <Heading as="h1" variant="h1">
@@ -127,29 +145,34 @@ export function ServicesListClient({ initialUser = null }: { initialUser?: UserP
           </div>
         </section>
 
-        {/* Category Filter Tabs */}
         <section aria-label="Service categories">
           <Tabs
             items={tabItems}
-            activeId={selectedCategory}
-            onChange={setSelectedCategory}
+            activeId={selectedCategorySlug}
+            onChange={handleCategoryChange}
             scrollable
           />
         </section>
 
-        {/* Services Grid */}
         <section>
           {filtered.length === 0 ? (
-            <EmptyState
-              title={isMl ? "സേവനങ്ങളൊന്നും കണ്ടെത്തിയില്ല" : "No matching services found"}
-              description={
-                isMl
-                  ? "മറ്റൊരു വാക്ക് തിരയുകയോ ഞങ്ങളെ നേരിട്ട് വിളിക്കുകയോ ചെയ്യുക."
-                  : "Try another keyword or call us directly for assistance."
-              }
-              ctaLabel={undefined}
-              className="py-[var(--space-12)]"
-            />
+            <>
+              <EmptyState
+                title={isMl ? "സേവനങ്ങളൊന്നും കണ്ടെത്തിയില്ല" : "No matching services found"}
+                description={
+                  isMl
+                    ? "മറ്റൊരു വാക്ക് തിരയുകയോ ഞങ്ങളെ നേരിട്ട് വിളിക്കുകയോ ചെയ്യുക."
+                    : "Try another keyword or call us directly for assistance."
+                }
+                className="py-[var(--space-12)]"
+              />
+              <div className="mt-[var(--space-4)] flex justify-center">
+                <ButtonLink variant="primary" href={CENTRE_CONFIG.phoneHref}>
+                  <Phone size={16} aria-hidden="true" />
+                  <span>{isMl ? "ഞങ്ങളെ വിളിക്കുക" : "Call us"}</span>
+                </ButtonLink>
+              </div>
+            </>
           ) : (
             <div className="grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((service) => {
@@ -206,21 +229,12 @@ export function ServicesListClient({ initialUser = null }: { initialUser?: UserP
               })}
             </div>
           )}
-
-          {filtered.length === 0 && (
-            <div className="mt-[var(--space-4)] flex justify-center">
-              <ButtonLink variant="primary" href={CENTRE_CONFIG.phoneHref}>
-                <Phone size={16} aria-hidden="true" />
-                <span>{isMl ? "ഞങ്ങളെ വിളിക്കുക" : "Call us"}</span>
-              </ButtonLink>
-            </div>
-          )}
         </section>
       </main>
 
       <div className="ds-container pb-[var(--space-8)]">
         <Footer
-          {...getRealFooterProps(t)}
+          {...getRealFooterProps(t, { services, locale })}
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
         />

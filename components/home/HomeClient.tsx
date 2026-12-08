@@ -9,20 +9,17 @@ import {
   CreditCard,
   ExternalLink,
   FileCheck2,
-  FileText,
-  GraduationCap,
-  HeartHandshake,
-  IdCard,
   Lock,
   MapPin,
   MessageCircle,
   Phone,
   ShieldCheck,
-  Zap,
 } from "lucide-react";
 import { CENTRE_CONFIG } from "@/config/centre";
 import { getRealFooterProps } from "@/config/footer";
-import { Locale, ServiceCategoryId, TRANSLATIONS } from "@/config/translations";
+import { Locale, TRANSLATIONS } from "@/config/translations";
+import type { Category, Service } from "@/types/models";
+import { getCategoryIcon } from "@/lib/service-icons";
 import { OpenStatusBadge } from "./OpenStatusBadge";
 import { cn } from "@/lib/cn";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -46,24 +43,6 @@ import {
 import { Stepper } from "@/components/ui/Feedback";
 import { Accordion, AvatarStack } from "@/components/ui/DataDisplay";
 
-import type { UserProfile } from "@/lib/auth/session.server";
-
-function getServiceIcon(id: string) {
-  switch (id) {
-    case "aadhaar-update":
-    case "pan-card":
-      return <IdCard size={22} aria-hidden="true" />;
-    case "kseb-bill":
-      return <Zap size={22} aria-hidden="true" />;
-    case "scholarship-application":
-      return <GraduationCap size={22} aria-hidden="true" />;
-    case "pension-application":
-      return <HeartHandshake size={22} aria-hidden="true" />;
-    default:
-      return <FileText size={22} aria-hidden="true" />;
-  }
-}
-
 function getFeatureIcon(id: string) {
   switch (id) {
     case "staff":
@@ -77,11 +56,20 @@ function getFeatureIcon(id: string) {
   }
 }
 
-export function HomeClient({ initialUser = null }: { initialUser?: UserProfile | null }) {
+export function HomeClient({
+  authSlot,
+  categories = [],
+  popularServices = [],
+  allServices = [],
+}: {
+  authSlot?: React.ReactNode;
+  categories?: Category[];
+  popularServices?: Service[];
+  allServices?: Service[];
+}) {
   const [locale, setLocale] = useState<Locale>("en");
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] =
-    useState<ServiceCategoryId>("all");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [mapLoaded, setMapLoaded] = useState(false);
 
   const t = TRANSLATIONS[locale];
@@ -90,27 +78,39 @@ export function HomeClient({ initialUser = null }: { initialUser?: UserProfile |
 
   const navItems: NavItem[] = [
     { label: t.nav.links.home, href: "#top" },
-    { label: t.nav.links.services, href: "#services" },
+    { label: t.nav.links.services, href: "/services" },
     { label: t.nav.links.book, href: "#book" },
     { label: t.nav.links.announcements, href: "#announcements" },
     { label: t.nav.links.about, href: "#why-us" },
     { label: t.nav.links.contact, href: "#contact" },
   ];
 
+  const categoryMap = new Map(categories.map((c) => [c.id, c]));
+
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
-    return t.services.items.filter(
+    return allServices.filter(
       (s) =>
-        s.title.toLowerCase().includes(q) ||
-        s.description.toLowerCase().includes(q)
+        s.name_en.toLowerCase().includes(q) ||
+        s.name_ml.toLowerCase().includes(q) ||
+        s.short_description_en.toLowerCase().includes(q)
     );
-  }, [searchQuery, t.services.items]);
+  }, [searchQuery, allServices]);
 
   const filteredServices = useMemo(() => {
-    if (selectedCategory === "all") return t.services.items;
-    return t.services.items.filter((s) => s.category === selectedCategory);
-  }, [selectedCategory, t.services.items]);
+    const base = popularServices.length > 0 ? popularServices : allServices.slice(0, 8);
+    if (selectedCategory === "all") return base;
+    return allServices.filter((s) => s.category_id === selectedCategory);
+  }, [selectedCategory, popularServices, allServices]);
+
+  const categoryTabs = [
+    { id: "all", label: isMalayalam ? "എല്ലാം" : "All" },
+    ...categories.map((c) => ({
+      id: c.id,
+      label: isMalayalam ? c.name_ml || c.name_en : c.name_en,
+    })),
+  ];
 
   return (
     <div
@@ -133,7 +133,7 @@ export function HomeClient({ initialUser = null }: { initialUser?: UserProfile |
           onToggleLocale={toggleLocale}
           openMenuLabel={t.nav.openMenu}
           closeMenuLabel={t.nav.closeMenu}
-          user={initialUser ? { username: initialUser.username, role: initialUser.role } : null}
+          authSlot={authSlot}
           authLabels={t.auth}
         />
       </header>
@@ -179,22 +179,19 @@ export function HomeClient({ initialUser = null }: { initialUser?: UserProfile |
                       </p>
                     ) : (
                       <ul className="divide-y divide-border">
-                        {searchResults.map((item) => (
+                        {searchResults.slice(0, 6).map((item) => (
                           <li key={item.id}>
                             <a
-                              href="#services"
-                              onClick={() => {
-                                setSelectedCategory(item.category);
-                                setSearchQuery("");
-                              }}
+                              href={`/services/${item.slug}`}
+                              onClick={() => setSearchQuery("")}
                               className="flex min-h-12 items-center justify-between gap-3 rounded-sm px-3 py-2 hover:bg-primary-50"
                             >
                               <div>
                                 <div className="ds-small font-semibold text-navy">
-                                  {item.title}
+                                  {isMalayalam ? item.name_ml || item.name_en : item.name_en}
                                 </div>
                                 <div className="ds-caption text-text-muted">
-                                  {t.services.documentsLabel(item.documentsCount)}
+                                  {t.services.documentsLabel(item.required_documents.length)}
                                 </div>
                               </div>
                               <ArrowRight
@@ -295,7 +292,7 @@ export function HomeClient({ initialUser = null }: { initialUser?: UserProfile |
                 {t.services.subtext}
               </Text>
             </div>
-            <ButtonLink variant="outline-pill" size="md" href="#checklist" className="self-start">
+            <ButtonLink variant="outline-pill" size="md" href="/services" className="self-start">
               {t.services.viewAll}
             </ButtonLink>
           </div>
@@ -303,25 +300,32 @@ export function HomeClient({ initialUser = null }: { initialUser?: UserProfile |
           {/* Horizontally scrollable pill category tabs on mobile */}
           <div className="mb-[var(--space-6)]">
             <Tabs
-              items={t.services.categories}
+              items={categoryTabs}
               activeId={selectedCategory}
-              onChange={(id) => setSelectedCategory(id as ServiceCategoryId)}
+              onChange={setSelectedCategory}
               scrollable
             />
           </div>
 
           <div className="grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2 lg:grid-cols-4">
-            {filteredServices.map((service) => (
-              <ServiceCard
-                key={service.id}
-                icon={getServiceIcon(service.id)}
-                title={service.title}
-                description={service.description}
-                metaText={t.services.documentsLabel(service.documentsCount)}
-                actionLabel={t.services.viewService}
-                href={service.href}
-              />
-            ))}
+            {filteredServices.map((service) => {
+              const cat = categoryMap.get(service.category_id);
+              return (
+                <ServiceCard
+                  key={service.id}
+                  icon={getCategoryIcon(cat?.icon ?? "FileText")}
+                  title={isMalayalam ? service.name_ml || service.name_en : service.name_en}
+                  description={
+                    isMalayalam
+                      ? service.short_description_ml || service.short_description_en
+                      : service.short_description_en
+                  }
+                  metaText={t.services.documentsLabel(service.required_documents.length)}
+                  actionLabel={t.services.viewService}
+                  href={`/services/${service.slug}`}
+                />
+              );
+            })}
           </div>
         </section>
 
@@ -730,7 +734,7 @@ export function HomeClient({ initialUser = null }: { initialUser?: UserProfile |
       {/* 14. FOOTER */}
       <div className="ds-container pb-[var(--space-8)]">
         <Footer
-          {...getRealFooterProps(t)}
+          {...getRealFooterProps(t, { services: allServices, locale })}
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
         />
