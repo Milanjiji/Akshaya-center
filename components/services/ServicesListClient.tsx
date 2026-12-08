@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Clock, FileCheck2, Phone } from "lucide-react";
 import { CENTRE_CONFIG } from "@/config/centre";
+import { getRealFooterProps } from "@/config/footer";
 import { Locale, TRANSLATIONS } from "@/config/translations";
 import { cn } from "@/lib/cn";
 import { getCategories, getServices, useDataStore } from "@/lib/data-service";
@@ -22,7 +23,9 @@ import {
   Tabs,
 } from "@/components/ui/Navigation";
 
-export function ServicesListClient() {
+import type { UserProfile } from "@/lib/auth/session.server";
+
+export function ServicesListClient({ initialUser = null }: { initialUser?: UserProfile | null }) {
   useDataStore();
   const [locale, setLocale] = useState<Locale>("en");
   const [query, setQuery] = useState("");
@@ -92,6 +95,8 @@ export function ServicesListClient() {
           onToggleLocale={toggleLocale}
           openMenuLabel={t.nav.openMenu}
           closeMenuLabel={t.nav.closeMenu}
+          user={initialUser ? { username: initialUser.username, role: initialUser.role } : null}
+          authLabels={t.auth}
         />
       </header>
 
@@ -215,13 +220,9 @@ export function ServicesListClient() {
 
       <div className="ds-container pb-[var(--space-8)]">
         <Footer
-          brandName={CENTRE_CONFIG.centreName}
-          brandSubtitle={CENTRE_CONFIG.centreSubtitle}
-          description={t.footer.description}
+          {...getRealFooterProps(t)}
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
-          disclaimerText={t.footer.disclaimerText}
-          copyright={t.footer.copyright}
         />
       </div>
 

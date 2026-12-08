@@ -9,12 +9,14 @@ import {
   ExternalLink,
   FolderKanban,
   LayoutDashboard,
+  LogOut,
   Menu,
   Settings,
   Tags,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { logoutAction } from "@/app/actions/auth";
 import { Avatar } from "./DataDisplay";
 
 const ADMIN_NAV = [
@@ -72,11 +74,6 @@ export function AdminShell({ title, actions, children }: AdminShellProps) {
 
   return (
     <div className="min-h-screen bg-surface-alt flex flex-col">
-      {/* Prototype Banner */}
-      <div className="bg-warning-bg border-b border-warning/25 px-4 py-2 text-center ds-caption font-semibold text-warning">
-        Prototype – no authentication. Changes are stored in memory for this session only.
-      </div>
-
       <div className="flex flex-1">
         {/* Desktop Sidebar */}
         <aside className="hidden lg:flex w-64 shrink-0 flex-col justify-between border-r border-border bg-surface p-[var(--space-4)]">
@@ -166,6 +163,16 @@ export function AdminShell({ title, actions, children }: AdminShellProps) {
 
             <div className="flex items-center gap-3 shrink-0">
               {actions}
+              <form action={logoutAction}>
+                <button
+                  type="submit"
+                  aria-label="Log out"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-pill border border-border bg-surface px-3 ds-caption font-semibold text-navy hover:bg-primary-50 cursor-pointer"
+                >
+                  <LogOut size={14} aria-hidden="true" />
+                  <span className="hidden sm:inline">Log out</span>
+                </button>
+              </form>
               <Avatar initials="AD" alt="Admin User" size="sm" />
             </div>
           </header>

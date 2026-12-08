@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { CENTRE_CONFIG } from "@/config/centre";
+import { getCurrentUserWithProfile } from "@/lib/auth/session.server";
 import { ServiceDetailClient } from "@/components/services/ServiceDetailClient";
 
 export const metadata: Metadata = {
@@ -13,8 +14,11 @@ async function ServiceDetailLoader({
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const { slug } = await params;
-  return <ServiceDetailClient slug={slug} />;
+  const [{ slug }, user] = await Promise.all([
+    params,
+    getCurrentUserWithProfile(),
+  ]);
+  return <ServiceDetailClient slug={slug} initialUser={user} />;
 }
 
 export default function ServiceDetailPage({

@@ -11,9 +11,26 @@ import {
   Phone,
   MessageCircle,
   MapPin,
+  User,
+  LogOut,
+  ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { logoutAction } from "@/app/actions/auth";
 import { Button, ButtonLink } from "./Button";
+
+export interface NavbarUser {
+  username: string;
+  role: "customer" | "admin";
+}
+
+export interface NavbarAuthLabels {
+  login: string;
+  signup: string;
+  myApplications: string;
+  adminPanel: string;
+  logout: string;
+}
 
 export interface NavItem {
   label: string;
@@ -32,6 +49,8 @@ export interface NavbarProps {
   onToggleLocale?: () => void;
   openMenuLabel?: string;
   closeMenuLabel?: string;
+  user?: NavbarUser | null;
+  authLabels?: NavbarAuthLabels;
   className?: string;
 }
 
@@ -50,6 +69,14 @@ const DEFAULT_NAV_ITEMS: NavItem[] = [
   { label: "Nav Link", href: "#nav-4" },
 ];
 
+const DEFAULT_AUTH_LABELS: NavbarAuthLabels = {
+  login: "Log in",
+  signup: "Create account",
+  myApplications: "My Applications",
+  adminPanel: "Admin panel",
+  logout: "Log out",
+};
+
 export function Navbar({
   brandName = "Akshaya Centre",
   brandSubtitle,
@@ -61,9 +88,12 @@ export function Navbar({
   onToggleLocale,
   openMenuLabel = "Open menu",
   closeMenuLabel = "Close menu",
+  user,
+  authLabels = DEFAULT_AUTH_LABELS,
   className,
 }: NavbarProps) {
   const [dropdownOpen, setDropdownOpen] = useState<string | null>(null);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const navRef = useRef<HTMLElement | null>(null);
 
@@ -71,12 +101,14 @@ export function Navbar({
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setDropdownOpen(null);
+        setUserMenuOpen(false);
         setMobileOpen(false);
       }
     };
     const handleClickOutside = (e: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(e.target as Node)) {
         setDropdownOpen(null);
+        setUserMenuOpen(false);
       }
     };
     document.addEventListener("keydown", handleKey);
@@ -147,9 +179,9 @@ export function Navbar({
                         role="menu"
                         className="absolute left-0 top-full z-30 mt-2 min-w-48 rounded-md border border-border bg-surface p-1.5 shadow-[var(--shadow-md)]"
                       >
-                        {item.children!.map((child) => (
+                        {item.children!.map((child, childIdx) => (
                           <a
-                            key={child.label}
+                            key={`${child.href}-${child.label}-${childIdx}`}
                             href={child.href}
                             role="menuitem"
                             onClick={() => setDropdownOpen(null)}
@@ -174,7 +206,7 @@ export function Navbar({
           })}
         </ul>
 
-        {/* Right: Language toggle + CTA (desktop) + Hamburger (mobile) */}
+        {/* Right: Language toggle + Auth + CTA (desktop) + Hamburger (mobile) */}
         <div className="flex shrink-0 items-center gap-2">
           {languageToggleLabel && onToggleLocale && (
             <button
@@ -185,6 +217,73 @@ export function Navbar({
             >
               {languageToggleLabel}
             </button>
+          )}
+
+          {user ? (
+            <div className="relative hidden lg:block">
+              <button
+                type="button"
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setUserMenuOpen((o) => !o)}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-primary-200 bg-surface px-3.5 py-1.5 ds-small font-semibold text-navy hover:bg-primary-50 cursor-pointer"
+              >
+                <User size={15} className="text-primary-500" aria-hidden="true" />
+                <span className="max-w-[110px] truncate">{user.username}</span>
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  className={cn(
+                    "transition-transform duration-[var(--duration-fast)]",
+                    userMenuOpen && "rotate-180"
+                  )}
+                />
+              </button>
+              {userMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full z-30 mt-2 min-w-48 rounded-md border border-border bg-surface p-1.5 shadow-[var(--shadow-md)]"
+                >
+                  <a
+                    href="/account"
+                    role="menuitem"
+                    onClick={() => setUserMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-sm px-3 py-2.5 ds-small text-text hover:bg-primary-50 hover:text-primary-600"
+                  >
+                    <User size={15} aria-hidden="true" />
+                    <span>{authLabels.myApplications}</span>
+                  </a>
+                  {user.role === "admin" && (
+                    <a
+                      href="/admin"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="flex items-center gap-2 rounded-sm px-3 py-2.5 ds-small text-text hover:bg-primary-50 hover:text-primary-600"
+                    >
+                      <ShieldCheck size={15} aria-hidden="true" />
+                      <span>{authLabels.adminPanel}</span>
+                    </a>
+                  )}
+                  <form action={logoutAction}>
+                    <button
+                      type="submit"
+                      role="menuitem"
+                      className="flex w-full items-center gap-2 rounded-sm px-3 py-2.5 ds-small text-error hover:bg-error-bg cursor-pointer text-left"
+                    >
+                      <LogOut size={15} aria-hidden="true" />
+                      <span>{authLabels.logout}</span>
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+          ) : (
+            <a
+              href="/login"
+              className="hidden lg:inline-flex min-h-10 items-center rounded-pill px-3 py-2 ds-small font-semibold text-navy hover:bg-surface/60 whitespace-nowrap"
+            >
+              {authLabels.login}
+            </a>
           )}
 
           <div className="hidden lg:block">
@@ -249,8 +348,8 @@ export function Navbar({
                     </a>
                     {item.children && (
                       <ul className="ml-4 mt-1 space-y-1 border-l border-border pl-3">
-                        {item.children.map((child) => (
-                          <li key={child.label}>
+                        {item.children.map((child, childIdx) => (
+                          <li key={`${child.href}-${child.label}-${childIdx}`}>
                             <a
                               href={child.href}
                               onClick={() => setMobileOpen(false)}
@@ -268,6 +367,58 @@ export function Navbar({
             </div>
 
             <div className="mt-[var(--space-6)] space-y-3 border-t border-border pt-[var(--space-4)]">
+              {user ? (
+                <div className="space-y-2 pb-2">
+                  <div className="px-2 ds-caption font-semibold text-text-muted">
+                    @{user.username}
+                  </div>
+                  <a
+                    href="/account"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex min-h-12 items-center gap-2 rounded-pill border border-border-strong bg-surface px-4 ds-small font-semibold text-navy"
+                  >
+                    <User size={16} aria-hidden="true" />
+                    <span>{authLabels.myApplications}</span>
+                  </a>
+                  {user.role === "admin" && (
+                    <a
+                      href="/admin"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex min-h-12 items-center gap-2 rounded-pill border border-border-strong bg-primary-50 px-4 ds-small font-semibold text-navy"
+                    >
+                      <ShieldCheck size={16} aria-hidden="true" />
+                      <span>{authLabels.adminPanel}</span>
+                    </a>
+                  )}
+                  <form action={logoutAction}>
+                    <button
+                      type="submit"
+                      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-pill border border-error/30 bg-error-bg px-4 ds-small font-semibold text-error cursor-pointer"
+                    >
+                      <LogOut size={16} aria-hidden="true" />
+                      <span>{authLabels.logout}</span>
+                    </button>
+                  </form>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 pb-1">
+                  <a
+                    href="/login"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex min-h-12 items-center justify-center rounded-pill border border-border-strong bg-surface px-3 ds-small font-semibold text-navy"
+                  >
+                    {authLabels.login}
+                  </a>
+                  <a
+                    href="/signup"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex min-h-12 items-center justify-center rounded-pill bg-primary-500 px-3 ds-small font-semibold text-surface"
+                  >
+                    {authLabels.signup}
+                  </a>
+                </div>
+              )}
+
               {ctaHref ? (
                 <ButtonLink
                   variant="primary"
@@ -532,6 +683,7 @@ export function Pagination({
 }
 
 export interface FooterLinkGroup {
+  id?: string;
   title: string;
   links: Array<{ label: string; href: string }>;
 }
@@ -554,6 +706,7 @@ export interface FooterProps {
 
 const DEFAULT_FOOTER_GROUPS: FooterLinkGroup[] = [
   {
+    id: "ds-footer-col-1",
     title: "Column Title",
     links: [
       { label: "Footer Link 1", href: "#" },
@@ -562,6 +715,7 @@ const DEFAULT_FOOTER_GROUPS: FooterLinkGroup[] = [
     ],
   },
   {
+    id: "ds-footer-col-2",
     title: "Column Title",
     links: [
       { label: "Footer Link 4", href: "#" },
@@ -620,14 +774,15 @@ export function Footer({
           )}
         </div>
 
-        {groups.map((group) => {
-          const isOpen = openGroup === group.title;
+        {groups.map((group, groupIdx) => {
+          const groupKey = group.id ?? `${group.title}-${groupIdx}`;
+          const isOpen = openGroup === groupKey;
           return (
-            <div key={group.title} className="border-t border-border pt-3 md:border-t-0 md:pt-0">
+            <div key={groupKey} className="border-t border-border pt-3 md:border-t-0 md:pt-0">
               <button
                 type="button"
                 aria-expanded={isOpen}
-                onClick={() => setOpenGroup(isOpen ? null : group.title)}
+                onClick={() => setOpenGroup(isOpen ? null : groupKey)}
                 className="flex w-full min-h-12 items-center justify-between md:hidden cursor-pointer text-left"
               >
                 <span className="ds-small font-semibold text-navy">{group.title}</span>
@@ -640,8 +795,8 @@ export function Footer({
                 {group.title}
               </h3>
               <ul className={cn("space-y-1 ds-small text-text-muted", !isOpen && "hidden md:block")}>
-                {group.links.map((link) => (
-                  <li key={link.label}>
+                {group.links.map((link, linkIdx) => (
+                  <li key={`${link.href}-${link.label}-${linkIdx}`}>
                     <a
                       href={link.href}
                       className="inline-flex min-h-10 items-center hover:text-primary-500"

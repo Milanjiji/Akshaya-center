@@ -75,6 +75,31 @@ export interface TranslationContent {
     openMenu: string;
     closeMenu: string;
   };
+  auth: {
+    login: string;
+    signup: string;
+    myApplications: string;
+    adminPanel: string;
+    logout: string;
+    loginTitle: string;
+    signupTitle: string;
+    usernameLabel: string;
+    usernameRule: string;
+    phoneLabel: string;
+    passwordLabel: string;
+    confirmPasswordLabel: string;
+    fullNameLabel: string;
+    forgotPasswordHelp: string;
+    noAccount: string;
+    haveAccount: string;
+    accountWelcome: string;
+    memberSince: string;
+    emptyApplicationsTitle: string;
+    emptyApplicationsDesc: string;
+    browseServices: string;
+    applyAuthTitle: string;
+    applyAuthDesc: string;
+  };
   mobileBar: {
     call: string;
     whatsapp: string;
@@ -210,6 +235,31 @@ export const TRANSLATIONS: Record<Locale, TranslationContent> = {
       languageToggle: "മല",
       openMenu: "Open navigation menu",
       closeMenu: "Close navigation menu",
+    },
+    auth: {
+      login: "Log in",
+      signup: "Create account",
+      myApplications: "My Applications",
+      adminPanel: "Admin panel",
+      logout: "Log out",
+      loginTitle: "Log in to your account",
+      signupTitle: "Create your account",
+      usernameLabel: "Username",
+      usernameRule: "3–20 characters, lowercase letters, numbers and underscore only, starting with a letter.",
+      phoneLabel: "Mobile Number",
+      passwordLabel: "Password",
+      confirmPasswordLabel: "Confirm Password",
+      fullNameLabel: "Full Name (Optional)",
+      forgotPasswordHelp: `Forgot your password? Visit the centre or call ${CENTRE_CONFIG.phone} for help.`,
+      noAccount: "New to Akshaya Center?",
+      haveAccount: "Already have an account?",
+      accountWelcome: "Welcome",
+      memberSince: "Member since",
+      emptyApplicationsTitle: "Your applications will appear here.",
+      emptyApplicationsDesc: "Once you submit a service request, you can track its status from here.",
+      browseServices: "Browse Services",
+      applyAuthTitle: "Log in to submit your application",
+      applyAuthDesc: "Create an account or log in with your mobile number so your application is saved to your profile.",
     },
     mobileBar: {
       call: "Call",
@@ -638,6 +688,31 @@ export const TRANSLATIONS: Record<Locale, TranslationContent> = {
       languageToggle: "EN",
       openMenu: "മെനു തുറക്കുക",
       closeMenu: "മെനു അടയ്ക്കുക",
+    },
+    auth: {
+      login: "ലോഗിൻ",
+      signup: "അക്കൗണ്ട് തുടങ്ങുക",
+      myApplications: "എന്റെ അപേക്ഷകൾ",
+      adminPanel: "അഡ്മിൻ പാനൽ",
+      logout: "ലോഗ് ഔട്ട്",
+      loginTitle: "നിങ്ങളുടെ അക്കൗണ്ടിൽ ലോഗിൻ ചെയ്യുക",
+      signupTitle: "പുതിയ അക്കൗണ്ട് തുടങ്ങുക",
+      usernameLabel: "യൂസർനെയിം",
+      usernameRule: "3–20 അക്ഷരങ്ങൾ, ചെറിയ ഇംഗ്ലീഷ് അക്ഷരങ്ങൾ, അക്കങ്ങൾ, അണ്ടർസ്കോർ എന്നിവ മാത്രം (അക്ഷരത്തിൽ തുടങ്ങണം).",
+      phoneLabel: "മൊബൈൽ നമ്പർ",
+      passwordLabel: "പാസ്‌വേഡ്",
+      confirmPasswordLabel: "പാസ്‌വേഡ് ഉറപ്പാക്കുക",
+      fullNameLabel: "മുഴുവൻ പേര് (നിർബന്ധമില്ല)",
+      forgotPasswordHelp: `പാസ്‌വേഡ് മറന്നോ? കേന്ദ്രത്തിൽ സന്ദർശിക്കുകയോ ${CENTRE_CONFIG.phone} എന്ന നമ്പറിൽ വിളിക്കുകയോ ചെയ്യുക.`,
+      noAccount: "പുതിയ ഉപഭോക്താവാണോ?",
+      haveAccount: "ഇതിനകം അക്കൗണ്ടുണ്ടോ?",
+      accountWelcome: "സ്വാഗതം",
+      memberSince: "അംഗത്വ തീയതി",
+      emptyApplicationsTitle: "നിങ്ങളുടെ അപേക്ഷകൾ ഇവിടെ കാണാം.",
+      emptyApplicationsDesc: "ഒരു സേവനത്തിനായി അപേക്ഷ സമർപ്പിച്ചുകഴിഞ്ഞാൽ അതിന്റെ സ്റ്റാറ്റസ് ഇവിടെ പരിശോധിക്കാം.",
+      browseServices: "സേവനങ്ങൾ കാണുക",
+      applyAuthTitle: "അപേക്ഷ സമർപ്പിക്കാൻ ലോഗിൻ ചെയ്യുക",
+      applyAuthDesc: "നിങ്ങളുടെ അപേക്ഷ പ്രൊഫൈലിൽ സുരക്ഷിതമായി സൂക്ഷിക്കാൻ മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് ലോഗിൻ ചെയ്യുക അല്ലെങ്കിൽ അക്കൗണ്ട് തുടങ്ങുക.",
     },
     mobileBar: {
       call: "വിളിക്കുക",

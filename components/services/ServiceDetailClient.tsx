@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { CENTRE_CONFIG } from "@/config/centre";
+import { getRealFooterProps } from "@/config/footer";
 import { Locale, TRANSLATIONS } from "@/config/translations";
 import { cn } from "@/lib/cn";
 import {
@@ -24,6 +25,7 @@ import {
 } from "@/lib/data-service";
 import { formatFileSize, formatINR } from "@/lib/format";
 import type { ApplicationDocument, RequiredDocument } from "@/types/models";
+import type { UserProfile } from "@/lib/auth/session.server";
 import { SectionBadge, StatusBadge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Heading, Text } from "@/components/ui/Typography";
@@ -52,7 +54,13 @@ interface UploadedSlot {
   previewUrl?: string;
 }
 
-export function ServiceDetailClient({ slug }: { slug: string }) {
+export function ServiceDetailClient({
+  slug,
+  initialUser = null,
+}: {
+  slug: string;
+  initialUser?: UserProfile | null;
+}) {
   useDataStore();
   const [locale, setLocale] = useState<Locale>("en");
   const t = TRANSLATIONS[locale];
@@ -63,9 +71,13 @@ export function ServiceDetailClient({ slug }: { slug: string }) {
   const categories = getCategories();
   const category = categories.find((c) => c.id === service?.category_id);
 
-  // Form state
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  // Form state (prefilled from profile when logged in)
+  const [name, setName] = useState(
+    initialUser?.fullName || initialUser?.username || ""
+  );
+  const [phone, setPhone] = useState(
+    initialUser?.phone ? initialUser.phone.replace(/^\+91/, "") : ""
+  );
   const [email, setEmail] = useState("");
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [uploads, setUploads] = useState<Record<string, UploadedSlot>>({});
@@ -257,6 +269,8 @@ export function ServiceDetailClient({ slug }: { slug: string }) {
           ctaHref="#apply-form"
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
+          user={initialUser ? { username: initialUser.username, role: initialUser.role } : null}
+          authLabels={t.auth}
         />
       </header>
 
@@ -386,7 +400,31 @@ export function ServiceDetailClient({ slug }: { slug: string }) {
             </Heading>
           </div>
 
-          {submittedRef ? (
+          {!initialUser ? (
+            <div className="rounded-lg bg-primary-50 border border-primary-200 p-[var(--space-6)] space-y-[var(--space-4)]">
+              <Heading as="h3" variant="h4">
+                {t.auth.applyAuthTitle}
+              </Heading>
+              <Text variant="body" muted>
+                {t.auth.applyAuthDesc}
+              </Text>
+              <div className="flex flex-wrap gap-3 pt-1">
+                <Link
+                  href={`/login?next=${encodeURIComponent(`/services/${slug}`)}`}
+                  className="inline-flex min-h-12 items-center gap-2 rounded-pill bg-navy px-6 ds-small font-semibold text-surface"
+                >
+                  <span>{t.auth.login}</span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+                <Link
+                  href={`/signup?next=${encodeURIComponent(`/services/${slug}`)}`}
+                  className="inline-flex min-h-12 items-center rounded-pill border border-border-strong bg-surface px-6 ds-small font-semibold text-navy"
+                >
+                  {t.auth.signup}
+                </Link>
+              </div>
+            </div>
+          ) : submittedRef ? (
             <div className="rounded-lg bg-success-bg/60 border border-success/30 p-[var(--space-6)] sm:p-[var(--space-8)] space-y-[var(--space-4)]">
               <div className="flex items-center gap-3 text-success">
                 <CheckCircle2 size={28} aria-hidden="true" />
@@ -642,13 +680,9 @@ export function ServiceDetailClient({ slug }: { slug: string }) {
 
       <div className="ds-container pb-[var(--space-8)]">
         <Footer
-          brandName={CENTRE_CONFIG.centreName}
-          brandSubtitle={CENTRE_CONFIG.centreSubtitle}
-          description={t.footer.description}
+          {...getRealFooterProps(t)}
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
-          disclaimerText={t.footer.disclaimerText}
-          copyright={t.footer.copyright}
         />
       </div>
 

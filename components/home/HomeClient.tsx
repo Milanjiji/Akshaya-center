@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ArrowRight,
   Award,
@@ -20,11 +20,13 @@ import {
   ShieldCheck,
   Zap,
 } from "lucide-react";
-import { CENTRE_CONFIG, getCentreOpenStatus } from "@/config/centre";
+import { CENTRE_CONFIG } from "@/config/centre";
+import { getRealFooterProps } from "@/config/footer";
 import { Locale, ServiceCategoryId, TRANSLATIONS } from "@/config/translations";
+import { OpenStatusBadge } from "./OpenStatusBadge";
 import { cn } from "@/lib/cn";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { SectionBadge, StatusBadge } from "@/components/ui/Badge";
+import { SectionBadge } from "@/components/ui/Badge";
 import { Heading, Text, TwoToneHeading } from "@/components/ui/Typography";
 import {
   AnnouncementCard,
@@ -43,6 +45,8 @@ import {
 } from "@/components/ui/Navigation";
 import { Stepper } from "@/components/ui/Feedback";
 import { Accordion, AvatarStack } from "@/components/ui/DataDisplay";
+
+import type { UserProfile } from "@/lib/auth/session.server";
 
 function getServiceIcon(id: string) {
   switch (id) {
@@ -73,29 +77,12 @@ function getFeatureIcon(id: string) {
   }
 }
 
-export function HomeClient() {
+export function HomeClient({ initialUser = null }: { initialUser?: UserProfile | null }) {
   const [locale, setLocale] = useState<Locale>("en");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] =
     useState<ServiceCategoryId>("all");
   const [mapLoaded, setMapLoaded] = useState(false);
-  const [openStatus, setOpenStatus] = useState<{
-    isOpen: boolean;
-    todayHours: string;
-  }>({
-    isOpen: true,
-    todayHours: CENTRE_CONFIG.hoursDisplay,
-  });
-
-  useEffect(() => {
-    const update = () => setOpenStatus(getCentreOpenStatus(new Date()));
-    const initTimer = window.setTimeout(update, 0);
-    const interval = window.setInterval(update, 60_000);
-    return () => {
-      window.clearTimeout(initTimer);
-      window.clearInterval(interval);
-    };
-  }, []);
 
   const t = TRANSLATIONS[locale];
   const isMalayalam = locale === "ml";
@@ -146,6 +133,8 @@ export function HomeClient() {
           onToggleLocale={toggleLocale}
           openMenuLabel={t.nav.openMenu}
           closeMenuLabel={t.nav.closeMenu}
+          user={initialUser ? { username: initialUser.username, role: initialUser.role } : null}
+          authLabels={t.auth}
         />
       </header>
 
@@ -156,10 +145,11 @@ export function HomeClient() {
             <div className="mx-auto max-w-3xl text-center space-y-[var(--space-4)] sm:space-y-[var(--space-6)]">
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <SectionBadge>{t.hero.badge}</SectionBadge>
-                <StatusBadge variant={openStatus.isOpen ? "success" : "warning"}>
-                  {openStatus.isOpen ? t.hero.openNow : t.hero.closedNow} ·{" "}
-                  {t.hero.todayLabel}: {openStatus.todayHours}
-                </StatusBadge>
+                <OpenStatusBadge
+                  openLabel={t.hero.openNow}
+                  closedLabel={t.hero.closedNow}
+                  todayLabel={t.hero.todayLabel}
+                />
               </div>
 
               <TwoToneHeading
@@ -740,39 +730,9 @@ export function HomeClient() {
       {/* 14. FOOTER */}
       <div className="ds-container pb-[var(--space-8)]">
         <Footer
-          brandName={CENTRE_CONFIG.centreName}
-          brandSubtitle={CENTRE_CONFIG.centreSubtitle}
-          description={t.footer.description}
-          groups={[
-            {
-              title: t.footer.quickLinksTitle,
-              links: [
-                { label: t.nav.links.home, href: "#top" },
-                { label: t.nav.links.services, href: "#services" },
-                { label: t.nav.links.announcements, href: "#announcements" },
-                { label: t.nav.links.contact, href: "#contact" },
-              ],
-            },
-            {
-              title: t.footer.servicesLinksTitle,
-              links: t.services.items.slice(0, 4).map((s) => ({
-                label: s.title,
-                href: "#services",
-              })),
-            },
-          ]}
-          contactTitle={t.footer.contactTitle}
-          contactItems={[
-            { label: CENTRE_CONFIG.address },
-            { label: CENTRE_CONFIG.phone, href: CENTRE_CONFIG.phoneHref },
-            { label: CENTRE_CONFIG.hoursDisplay },
-          ]}
+          {...getRealFooterProps(t)}
           languageToggleLabel={t.nav.languageToggle}
           onToggleLocale={toggleLocale}
-          privacyLabel={t.footer.privacyLink}
-          disclaimerLabel={t.footer.disclaimerLink}
-          disclaimerText={t.footer.disclaimerText}
-          copyright={t.footer.copyright}
         />
       </div>
 

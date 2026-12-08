@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { CENTRE_CONFIG } from "@/config/centre";
+import { getCurrentUserWithProfile } from "@/lib/auth/session.server";
 import { HomeClient } from "@/components/home/HomeClient";
 
 export const metadata: Metadata = {
@@ -11,6 +13,11 @@ export const metadata: Metadata = {
     type: "website",
   },
 };
+
+async function HomeWithUser() {
+  const user = await getCurrentUserWithProfile();
+  return <HomeClient initialUser={user} />;
+}
 
 export default function HomePage() {
   const jsonLd = {
@@ -36,7 +43,9 @@ export default function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <HomeClient />
+      <Suspense fallback={<HomeClient initialUser={null} />}>
+        <HomeWithUser />
+      </Suspense>
     </>
   );
 }
