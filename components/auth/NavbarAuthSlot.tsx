@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { getCurrentUserWithProfile } from "@/lib/auth/session.server";
 import type { NavbarAuthLabels } from "@/components/ui/Navigation";
 import { NavbarUserDropdown } from "./NavbarUserDropdown";
@@ -12,6 +13,7 @@ const DEFAULT_LABELS: NavbarAuthLabels = {
 };
 
 async function NavbarAuthInner() {
+  await connection();
   const user = await getCurrentUserWithProfile();
   if (!user) {
     return (

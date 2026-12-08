@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, LogOut, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, Edit, LogOut, ShieldCheck } from "lucide-react";
 import { CENTRE_CONFIG } from "@/config/centre";
 import { getRealFooterProps } from "@/config/footer";
 import { Locale, TRANSLATIONS } from "@/config/translations";
@@ -109,36 +109,70 @@ export function AccountClient({
             />
           ) : (
             <div className="grid grid-cols-1 gap-[var(--space-4)] md:grid-cols-2">
-              {applications.map((app) => (
-                <Link
-                  key={app.id}
-                  href={`/account/applications/${app.id}`}
-                  className="group rounded-lg border border-border bg-surface p-[var(--space-6)] space-y-3 transition-colors hover:border-primary-300 hover:bg-primary-50/30"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="ds-small font-semibold text-primary-600">
-                      {app.reference_no}
-                    </span>
-                    <ApplicationStatusBadge status={app.status} />
-                  </div>
+              {applications.map((app) => {
+                const canEdit =
+                  app.status !== "completed" && app.status !== "rejected";
+                return (
+                  <div
+                    key={app.id}
+                    className="rounded-lg border border-border bg-surface p-[var(--space-6)] flex flex-col justify-between gap-[var(--space-4)]"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Link
+                          href={`/account/applications/${app.id}`}
+                          className="ds-small font-semibold text-primary-600 hover:underline"
+                        >
+                          {app.reference_no}
+                        </Link>
+                        <ApplicationStatusBadge status={app.status} />
+                      </div>
 
-                  <div>
-                    <h3 className="ds-h5 text-navy group-hover:text-primary-600 transition-colors">
-                      {app.service_name_snapshot}
-                    </h3>
-                    <p className="ds-caption text-text-muted mt-0.5">
-                      {formatIndiaDate(app.submitted_at ?? app.created_at)} ·{" "}
-                      {formatINR(app.fee_snapshot)}
-                    </p>
-                  </div>
+                      <div>
+                        <Link href={`/account/applications/${app.id}`}>
+                          <h3 className="ds-h5 text-navy hover:text-primary-600 transition-colors">
+                            {app.service_name_snapshot}
+                          </h3>
+                        </Link>
+                        <p className="ds-caption text-text-muted mt-0.5">
+                          {formatIndiaDate(app.submitted_at ?? app.created_at)} ·{" "}
+                          {formatINR(app.fee_snapshot)}
+                        </p>
+                      </div>
 
-                  {app.note_to_applicant && (
-                    <p className="rounded-sm bg-primary-50 px-3 py-2 ds-small text-navy">
-                      {app.note_to_applicant}
-                    </p>
-                  )}
-                </Link>
-              ))}
+                      {app.note_to_applicant && (
+                        <div className="flex items-start gap-2 rounded-sm border border-warning/50 bg-warning-bg px-3 py-2.5 ds-small font-medium text-navy">
+                          <AlertCircle
+                            size={16}
+                            className="text-warning shrink-0 mt-0.5"
+                            aria-hidden="true"
+                          />
+                          <span>{app.note_to_applicant}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-[var(--space-3)]">
+                      <Link
+                        href={`/account/applications/${app.id}`}
+                        className="inline-flex min-h-10 items-center gap-1.5 ds-small font-semibold text-primary-600 hover:text-primary-700"
+                      >
+                        <span>{isMl ? "വിശദാംശങ്ങൾ" : "View Details"}</span>
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </Link>
+                      {canEdit && (
+                        <Link
+                          href={`/account/applications/${app.id}?edit=1`}
+                          className="inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-border-strong bg-surface px-4 ds-small font-semibold text-navy hover:border-navy hover:bg-primary-50"
+                        >
+                          <Edit size={14} aria-hidden="true" />
+                          <span>{isMl ? "തിരുത്തുക" : "Edit"}</span>
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>

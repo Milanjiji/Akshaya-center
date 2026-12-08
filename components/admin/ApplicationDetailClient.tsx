@@ -3,7 +3,14 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ExternalLink, Eye, FileText, Lock, MessageSquare } from "lucide-react";
+import {
+  ArrowLeft,
+  Eye,
+  FileText,
+  Lock,
+  MessageSquare,
+} from "lucide-react";
+import { DocumentLightbox } from "@/components/ui/DocumentLightbox";
 import {
   getSignedDocumentUrlAction,
   updateApplicationStatusAction,
@@ -20,7 +27,7 @@ import { AdminShell } from "@/components/ui/AdminShell";
 import { ApplicationStatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Select, Textarea } from "@/components/ui/Input";
-import { Alert, Modal, Toast } from "@/components/ui/Feedback";
+import { Alert, Toast } from "@/components/ui/Feedback";
 
 const STATUS_OPTIONS: Array<{ value: DbApplicationStatus; label: string }> = [
   { value: "submitted", label: "Submitted" },
@@ -70,10 +77,6 @@ export function ApplicationDetailClient({
     setLoadingDocId(null);
     if (!res.ok || !res.url) {
       setSaveError(res.error ?? "Could not load document preview.");
-      return;
-    }
-    if (doc.mime_type === "application/pdf") {
-      window.open(res.url, "_blank", "noopener,noreferrer");
       return;
     }
     setPreviewDoc({ doc, signedUrl: res.url });
@@ -214,11 +217,7 @@ export function ApplicationDetailClient({
                         disabled={loadingDocId === doc.id}
                         onClick={() => handleViewDocument(doc)}
                       >
-                        {doc.mime_type === "application/pdf" ? (
-                          <ExternalLink size={14} aria-hidden="true" />
-                        ) : (
-                          <Eye size={14} aria-hidden="true" />
-                        )}
+                        <Eye size={14} aria-hidden="true" />
                         <span>View</span>
                       </Button>
                     </li>
@@ -257,6 +256,30 @@ export function ApplicationDetailClient({
               className="rounded-lg border border-border bg-surface p-[var(--space-6)] space-y-[var(--space-4)] sticky top-20"
             >
               <h3 className="ds-h5 text-navy">Update Status</h3>
+              <div className="space-y-1.5">
+                <span className="ds-caption font-medium text-text-muted">
+                  Quick Status
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {STATUS_OPTIONS.map((opt) => {
+                    const active = status === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setStatus(opt.value)}
+                        className={`rounded-pill px-3 py-1.5 ds-caption font-semibold border cursor-pointer transition-colors ${
+                          active
+                            ? "bg-navy text-surface border-navy"
+                            : "bg-surface text-text-muted border-border hover:border-primary-300 hover:text-navy"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <Select
                 label="Application Status"
                 value={status}
@@ -306,30 +329,13 @@ export function ApplicationDetailClient({
         </div>
       </div>
 
-      <Modal
-        open={Boolean(previewDoc)}
-        onClose={() => setPreviewDoc(null)}
-        title={previewDoc?.doc.file_name ?? "Document Preview"}
-        footer={
-          <Button variant="primary" size="sm" onClick={() => setPreviewDoc(null)}>
-            Close
-          </Button>
-        }
-      >
-        {previewDoc && (
-          <div className="space-y-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={previewDoc.signedUrl}
-              alt={previewDoc.doc.file_name}
-              className="max-h-80 w-full rounded-md object-contain border border-border"
-            />
-            <p className="ds-caption text-text-muted">
-              Short-lived signed link (expires in 5 minutes).
-            </p>
-          </div>
-        )}
-      </Modal>
+      {previewDoc && (
+        <DocumentLightbox
+          doc={previewDoc.doc}
+          signedUrl={previewDoc.signedUrl}
+          onClose={() => setPreviewDoc(null)}
+        />
+      )}
     </AdminShell>
   );
 }

@@ -5,8 +5,9 @@ import { Plus, ArrowRight } from "lucide-react";
 import { getAdminDashboardStats } from "@/lib/data-service";
 import { formatIndiaDate } from "@/lib/format";
 import { AdminShell } from "@/components/ui/AdminShell";
-import { ApplicationStatusBadge } from "@/components/ui/Badge";
+import { ApplicationStatusBadge, StatusBadge } from "@/components/ui/Badge";
 import { StatBlock } from "@/components/ui/Card";
+import { AdminQuickStatusSelect } from "@/components/admin/AdminQuickStatusSelect";
 
 async function AdminDashboardLoader() {
   await connection();
@@ -101,40 +102,60 @@ async function AdminDashboardLoader() {
                   <th className="px-4 py-3 ds-caption font-semibold text-navy uppercase">Service</th>
                   <th className="px-4 py-3 ds-caption font-semibold text-navy uppercase">Submitted</th>
                   <th className="px-4 py-3 ds-caption font-semibold text-navy uppercase">Status</th>
+                  <th className="px-4 py-3 ds-caption font-semibold text-navy uppercase text-right">Quick Update</th>
                 </tr>
               </thead>
               <tbody>
                 {stats.recent.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center ds-small text-text-muted">
+                    <td colSpan={6} className="px-4 py-8 text-center ds-small text-text-muted">
                       No applications submitted yet.
                     </td>
                   </tr>
                 ) : (
-                  stats.recent.map((app, idx) => (
-                    <tr
-                      key={app.id}
-                      className={`border-b border-border last:border-b-0 hover:bg-primary-50/30 ${
-                        idx % 2 === 1 ? "bg-surface-alt/60" : ""
-                      }`}
-                    >
-                      <td className="px-4 py-3.5 ds-small font-semibold text-primary-600">
-                        <Link href={`/admin/applications/${app.id}`} className="hover:underline">
-                          {app.reference_no}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3.5 ds-small text-text">{app.applicant_name}</td>
-                      <td className="px-4 py-3.5 ds-small text-text-muted">
-                        {app.service_name_snapshot}
-                      </td>
-                      <td className="px-4 py-3.5 ds-small text-text-muted">
-                        {formatIndiaDate(app.submitted_at ?? app.created_at)}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <ApplicationStatusBadge status={app.status} />
-                      </td>
-                    </tr>
-                  ))
+                  stats.recent.map((app, idx) => {
+                    const isNewPending = app.status === "submitted";
+                    return (
+                      <tr
+                        key={app.id}
+                        className={`border-b border-border last:border-b-0 ${
+                          isNewPending
+                            ? "bg-warning-bg/60 border-l-4 border-l-warning"
+                            : idx % 2 === 1
+                            ? "bg-primary-50/25 hover:bg-primary-50/40"
+                            : "bg-surface hover:bg-primary-50/40"
+                        }`}
+                      >
+                        <td className="px-4 py-3.5 ds-small font-semibold text-primary-600">
+                          <Link href={`/admin/applications/${app.id}`} className="hover:underline">
+                            {app.reference_no}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3.5 ds-small text-text">{app.applicant_name}</td>
+                        <td className="px-4 py-3.5 ds-small text-text-muted">
+                          {app.service_name_snapshot}
+                        </td>
+                        <td className="px-4 py-3.5 ds-small text-text-muted">
+                          {formatIndiaDate(app.submitted_at ?? app.created_at)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {isNewPending ? (
+                            <StatusBadge variant="warning">Pending (New)</StatusBadge>
+                          ) : (
+                            <ApplicationStatusBadge status={app.status} />
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          <AdminQuickStatusSelect
+                            applicationId={app.id}
+                            currentStatus={app.status}
+                            noteToApplicant={app.note_to_applicant}
+                            internalNote={app.internal_note}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>

@@ -296,3 +296,185 @@ export async function getSignedDocumentUrlAction(
     return { ok: false, error: "Could not generate preview URL." };
   }
 }
+
+export async function resubmitApplicationAction(input: {
+  applicationId: string;
+  applicantName: string;
+  applicantPhone: string;
+  fieldValues: Record<string, string>;
+  replacedDocumentIds: string[];
+  newDocuments: Array<{
+    serviceDocumentId: string;
+    documentNameSnapshot: string;
+    storagePath: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+  }>;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authErr,
+    } = await supabase.auth.getUser();
+
+    if (authErr || !user) {
+      return { ok: false, error: "Please log in to resubmit." };
+    }
+
+    const name = input.applicantName.trim();
+    if (!name) return { ok: false, error: "Please enter your full name." };
+
+    const phoneRes = normalizeIndianPhone(input.applicantPhone);
+    if (!phoneRes.ok) return { ok: false, error: phoneRes.error };
+
+    const { data: app, error: appErr } = await supabase
+      .from("applications")
+      .select("id, user_id, service_id, status")
+      .eq("id", input.applicationId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (appErr || !app) {
+      return { ok: false, error: "Application not found." };
+    }
+
+    if (app.status === "completed" || app.status === "rejected" || app.status === "draft") {
+      return {
+        ok: false,
+        error: "This application can no longer be edited.",
+      };
+    }
+
+    const { data: service } = await supabase
+      .from("services")
+      .select("extra_fields")
+      .eq("id", app.service_id)
+      .maybeSingle();
+
+    const extraFields = Array.isArray(service?.extra_fields)
+      ? (service.extra_fields as ExtraField[])
+      : [];
+
+    for (const field of extraFields) {
+      const val = (input.fieldValues[field.id] ?? "").trim();
+      if (field.is_required && !val) {
+        return { ok: false, error: `${field.label_en} is required.` };
+      }
+    }
+
+    if (input.newDocuments.length > 0) {
+      const folderPrefix = `${user.id}/${app.id}`;
+      const { data: storedFiles, error: listErr } = await supabase.storage
+        .from("application-documents")
+        .list(folderPrefix);
+
+      if (listErr) {
+        return { ok: false, error: "Could not verify uploaded files." };
+      }
+
+      const storedNames = new Set((storedFiles ?? []).map((f) => f.name));
+      for (const doc of input.newDocuments) {
+        if (!doc.storagePath.startsWith(`${folderPrefix}/`)) {
+          return { ok: false, error: "Invalid document storage path." };
+        }
+        const filePart = doc.storagePath.slice(folderPrefix.length + 1);
+        if (!storedNames.has(filePart)) {
+          return {
+            ok: false,
+            error: `Uploaded file missing in storage: ${doc.fileName}`,
+          };
+        }
+      }
+    }
+
+    if (input.replacedDocumentIds.length > 0) {
+      await supabase
+        .from("application_documents")
+        .delete()
+        .in("id", input.replacedDocumentIds)
+        .eq("application_id", app.id);
+    }
+
+    if (input.newDocuments.length > 0) {
+      const { error: docInsErr } = await supabase
+        .from("application_documents")
+        .insert(
+          input.newDocuments.map((d) => ({
+            application_id: app.id,
+            service_document_id: d.serviceDocumentId,
+            document_name_snapshot: d.documentNameSnapshot,
+            storage_path: d.storagePath,
+            file_name: d.fileName,
+            mime_type: d.mimeType,
+            size_bytes: d.sizeBytes,
+          }))
+        );
+
+      if (docInsErr) {
+        console.error("[resubmitApplicationAction doc insert]", docInsErr.message);
+        return { ok: false, error: "Could not save updated documents." };
+      }
+    }
+
+    const { error: updErr } = await supabase
+      .from("applications")
+      .update({
+        applicant_name: name,
+        applicant_phone: phoneRes.phone,
+        field_values: input.fieldValues,
+        status: "submitted",
+      })
+      .eq("id", app.id)
+      .eq("user_id", user.id);
+
+    if (updErr) {
+      console.error("[resubmitApplicationAction update]", updErr.message);
+      return { ok: false, error: "Could not resubmit application." };
+    }
+
+    revalidatePath("/account");
+    revalidatePath(`/account/applications/${app.id}`);
+    revalidatePath("/admin");
+    revalidatePath("/admin/applications");
+    revalidatePath(`/admin/applications/${app.id}`);
+    return { ok: true };
+  } catch (err) {
+    console.error("[resubmitApplicationAction]", err);
+    return { ok: false, error: "Something went wrong. Please try again." };
+  }
+}
+
+export async function getCustomerSignedDocumentUrlAction(
+  applicationId: string,
+  storagePath: string
+): Promise<{ ok: boolean; url?: string; error?: string }> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authErr,
+    } = await supabase.auth.getUser();
+
+    if (authErr || !user) {
+      return { ok: false, error: "Unauthorized" };
+    }
+
+    if (!storagePath.startsWith(`${user.id}/${applicationId}/`)) {
+      return { ok: false, error: "Unauthorized" };
+    }
+
+    const { data, error } = await supabase.storage
+      .from("application-documents")
+      .createSignedUrl(storagePath, 300);
+
+    if (error || !data?.signedUrl) {
+      return { ok: false, error: "Could not load document preview." };
+    }
+
+    return { ok: true, url: data.signedUrl };
+  } catch {
+    return { ok: false, error: "Could not load document preview." };
+  }
+}

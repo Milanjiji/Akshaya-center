@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { CENTRE_CONFIG } from "@/config/centre";
-import { getCurrentUserWithProfile } from "@/lib/auth/session.server";
 import { getCategories, getServiceBySlug } from "@/lib/data-service";
 import { ServiceDetailClient } from "@/components/services/ServiceDetailClient";
 import { NavbarAuthSlot } from "@/components/auth/NavbarAuthSlot";
+import { ServiceApplySection } from "@/components/services/ServiceApplySection";
 
 export const metadata: Metadata = {
   title: `Service Details | ${CENTRE_CONFIG.centreName}`,
@@ -17,10 +17,9 @@ async function ServiceDetailLoader({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [service, categories, user] = await Promise.all([
+  const [service, categories] = await Promise.all([
     getServiceBySlug(slug),
     getCategories(),
-    getCurrentUserWithProfile(),
   ]);
 
   const category = service
@@ -29,11 +28,12 @@ async function ServiceDetailLoader({
 
   return (
     <ServiceDetailClient
-      slug={slug}
       service={service}
       category={category}
-      initialUser={user}
       authSlot={<NavbarAuthSlot />}
+      applySlot={
+        service ? <ServiceApplySection slug={slug} service={service} /> : null
+      }
     />
   );
 }

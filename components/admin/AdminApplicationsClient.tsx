@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation";
 import { formatIndiaDate } from "@/lib/format";
 import type { AdminApplication, DbApplicationStatus, Service } from "@/types/models";
 import { AdminShell } from "@/components/ui/AdminShell";
-import { ApplicationStatusBadge } from "@/components/ui/Badge";
+import { ApplicationStatusBadge, StatusBadge } from "@/components/ui/Badge";
 import { Input, SearchBar, Select } from "@/components/ui/Input";
 import { Pagination, Tabs } from "@/components/ui/Navigation";
 import { EmptyState } from "@/components/ui/Feedback";
+import { AdminQuickStatusSelect } from "./AdminQuickStatusSelect";
 
 const STATUS_TABS: Array<{ id: "all" | DbApplicationStatus; label: string }> = [
   { id: "all", label: "All" },
@@ -121,29 +122,49 @@ export function AdminApplicationsClient({
         ) : (
           <>
             <div className="space-y-3 md:hidden">
-              {rows.map((app) => (
-                <Link
-                  key={app.id}
-                  href={`/admin/applications/${app.id}`}
-                  className="block rounded-md border border-border bg-surface p-4 space-y-2 hover:border-primary-300"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="ds-small font-semibold text-primary-600">
-                      {app.reference_no}
-                    </span>
-                    <ApplicationStatusBadge status={app.status} />
+              {rows.map((app) => {
+                const isNewPending = app.status === "submitted";
+                return (
+                  <div
+                    key={app.id}
+                    className={`rounded-md border p-4 space-y-3 ${
+                      isNewPending
+                        ? "border-warning bg-warning-bg/50"
+                        : "border-border bg-surface"
+                    }`}
+                  >
+                    <Link href={`/admin/applications/${app.id}`} className="block space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="ds-small font-semibold text-primary-600">
+                          {app.reference_no}
+                        </span>
+                        {isNewPending ? (
+                          <StatusBadge variant="warning">Pending (New)</StatusBadge>
+                        ) : (
+                          <ApplicationStatusBadge status={app.status} />
+                        )}
+                      </div>
+                      <div className="ds-h5 text-navy">{app.applicant_name}</div>
+                      <div className="ds-caption text-text-muted">
+                        {app.service_name_snapshot} · {app.applicant_phone} ·{" "}
+                        {formatIndiaDate(app.submitted_at ?? app.created_at)}
+                      </div>
+                    </Link>
+                    <div className="pt-1 border-t border-border flex justify-end">
+                      <AdminQuickStatusSelect
+                        applicationId={app.id}
+                        currentStatus={app.status}
+                        noteToApplicant={app.note_to_applicant}
+                        internalNote={app.internal_note}
+                      />
+                    </div>
                   </div>
-                  <div className="ds-h5 text-navy">{app.applicant_name}</div>
-                  <div className="ds-caption text-text-muted">
-                    {app.service_name_snapshot} · {app.applicant_phone} ·{" "}
-                    {formatIndiaDate(app.submitted_at ?? app.created_at)}
-                  </div>
-                </Link>
-              ))}
+                );
+              })}
             </div>
 
             <div className="hidden md:block rounded-lg border border-border bg-surface overflow-x-auto">
-              <table className="w-full min-w-[720px] border-collapse text-left">
+              <table className="w-full min-w-[820px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-border bg-primary-50/60">
                     <th className="px-4 py-3 ds-caption font-semibold text-navy uppercase">Ref No</th>
@@ -152,41 +173,61 @@ export function AdminApplicationsClient({
                     <th className="px-4 py-3 ds-caption font-semibold text-navy uppercase">Service</th>
                     <th className="px-4 py-3 ds-caption font-semibold text-navy uppercase">Submitted</th>
                     <th className="px-4 py-3 ds-caption font-semibold text-navy uppercase">Status</th>
+                    <th className="px-4 py-3 ds-caption font-semibold text-navy uppercase text-right">Quick Update</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((app, idx) => (
-                    <tr
-                      key={app.id}
-                      className={`border-b border-border last:border-b-0 hover:bg-primary-50/30 ${
-                        idx % 2 === 1 ? "bg-surface-alt/60" : ""
-                      }`}
-                    >
-                      <td className="px-4 py-3.5 ds-small font-semibold text-primary-600">
-                        <Link
-                          href={`/admin/applications/${app.id}`}
-                          className="hover:underline"
-                        >
-                          {app.reference_no}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3.5 ds-small text-text">
-                        {app.applicant_name}
-                      </td>
-                      <td className="px-4 py-3.5 ds-small text-text-muted">
-                        {app.applicant_phone}
-                      </td>
-                      <td className="px-4 py-3.5 ds-small text-text-muted">
-                        {app.service_name_snapshot}
-                      </td>
-                      <td className="px-4 py-3.5 ds-small text-text-muted">
-                        {formatIndiaDate(app.submitted_at ?? app.created_at)}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <ApplicationStatusBadge status={app.status} />
-                      </td>
-                    </tr>
-                  ))}
+                  {rows.map((app, idx) => {
+                    const isNewPending = app.status === "submitted";
+                    return (
+                      <tr
+                        key={app.id}
+                        className={`border-b border-border last:border-b-0 ${
+                          isNewPending
+                            ? "bg-warning-bg/60 border-l-4 border-l-warning"
+                            : idx % 2 === 1
+                            ? "bg-primary-50/25 hover:bg-primary-50/40"
+                            : "bg-surface hover:bg-primary-50/40"
+                        }`}
+                      >
+                        <td className="px-4 py-3.5 ds-small font-semibold text-primary-600">
+                          <Link
+                            href={`/admin/applications/${app.id}`}
+                            className="hover:underline"
+                          >
+                            {app.reference_no}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3.5 ds-small text-text">
+                          {app.applicant_name}
+                        </td>
+                        <td className="px-4 py-3.5 ds-small text-text-muted">
+                          {app.applicant_phone}
+                        </td>
+                        <td className="px-4 py-3.5 ds-small text-text-muted">
+                          {app.service_name_snapshot}
+                        </td>
+                        <td className="px-4 py-3.5 ds-small text-text-muted">
+                          {formatIndiaDate(app.submitted_at ?? app.created_at)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {isNewPending ? (
+                            <StatusBadge variant="warning">Pending (New)</StatusBadge>
+                          ) : (
+                            <ApplicationStatusBadge status={app.status} />
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          <AdminQuickStatusSelect
+                            applicationId={app.id}
+                            currentStatus={app.status}
+                            noteToApplicant={app.note_to_applicant}
+                            internalNote={app.internal_note}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

@@ -271,6 +271,8 @@ export async function getMyApplicationDetail(id: string): Promise<{
   application: CustomerApplication;
   documents: ApplicationDocument[];
   history: StatusHistoryEntry[];
+  extraFields: ExtraField[];
+  requiredDocuments: RequiredDocument[];
 } | null> {
   const supabase = await createClient();
   const { data: app, error } = await supabase
@@ -282,23 +284,42 @@ export async function getMyApplicationDetail(id: string): Promise<{
 
   if (error || !app) return null;
 
-  const [{ data: docs }, { data: history }] = await Promise.all([
-    supabase
-      .from("application_documents")
-      .select("id, application_id, service_document_id, document_name_snapshot, storage_path, file_name, mime_type, size_bytes, uploaded_at")
-      .eq("application_id", id)
-      .order("uploaded_at", { ascending: true }),
-    supabase
-      .from("application_status_history")
-      .select("id, application_id, status, note, changed_by, changed_at")
-      .eq("application_id", id)
-      .order("changed_at", { ascending: true }),
-  ]);
+  const [{ data: docs }, { data: history }, { data: srv }, { data: reqDocs }] =
+    await Promise.all([
+      supabase
+        .from("application_documents")
+        .select(
+          "id, application_id, service_document_id, document_name_snapshot, storage_path, file_name, mime_type, size_bytes, uploaded_at"
+        )
+        .eq("application_id", id)
+        .order("uploaded_at", { ascending: true }),
+      supabase
+        .from("application_status_history")
+        .select("id, application_id, status, note, changed_by, changed_at")
+        .eq("application_id", id)
+        .order("changed_at", { ascending: true }),
+      supabase
+        .from("services")
+        .select("extra_fields")
+        .eq("id", app.service_id)
+        .maybeSingle(),
+      supabase
+        .from("service_documents")
+        .select("*")
+        .eq("service_id", app.service_id)
+        .order("sort_order", { ascending: true }),
+    ]);
 
   return {
     application: app as CustomerApplication,
     documents: (docs ?? []) as ApplicationDocument[],
     history: (history ?? []) as StatusHistoryEntry[],
+    extraFields: Array.isArray(srv?.extra_fields)
+      ? (srv.extra_fields as ExtraField[])
+      : [],
+    requiredDocuments: (reqDocs ?? []).map((d) =>
+      mapDocRow(d as Record<string, unknown>)
+    ),
   };
 }
 
