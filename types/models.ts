@@ -160,3 +160,38 @@ export interface AdminUserDetail {
   applications: AdminApplication[];
   documents: AdminUserDocument[];
 }
+
+export interface AdminStorageUsage {
+  storageBytesUsed: number;
+  storageLimitBytes: number;
+  dbBytesUsed: number | null;
+  dbLimitBytes: number;
+  mauCount: number;
+  mauLimit: number;
+  totalUsers: number;
+  maxUsagePercent: number;
+  serverNowMs: number;
+  tableCounts: {
+    profiles: number;
+    services: number;
+    categories: number;
+    applications: number;
+    documents: number;
+  };
+}
+
+export interface AdminAttachmentItem {
+  id: string;
+  application_id: string;
+  service_document_id: string | null;
+  application_reference_no: string;
+  applicant_name: string;
+  service_name_snapshot: string;
+  application_status: DbApplicationStatus;
+  document_name_snapshot: string;
+  storage_path: string;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  uploaded_at: string;
+}

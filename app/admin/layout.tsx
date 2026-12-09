@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ShieldAlert } from "lucide-react";
 import { getCurrentUserWithProfile } from "@/lib/auth/session.server";
+import { getAdminUsageOverview } from "@/lib/data-service";
 import { logoutAction } from "@/app/actions/auth";
+import { AdminUsageProvider } from "@/components/admin/AdminUsageContext";
 import { Heading, Text } from "@/components/ui/Typography";
 import { Button } from "@/components/ui/Button";
 
@@ -47,7 +49,13 @@ async function AdminGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <>{children}</>;
+  const usage = await getAdminUsageOverview();
+
+  return (
+    <AdminUsageProvider maxUsagePercent={usage.maxUsagePercent}>
+      {children}
+    </AdminUsageProvider>
+  );
 }
 
 export default function AdminLayout({

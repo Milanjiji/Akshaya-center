@@ -8,6 +8,7 @@ import {
   ClipboardList,
   ExternalLink,
   FolderKanban,
+  HardDrive,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { logoutAction } from "@/app/actions/auth";
+import { useAdminUsagePercent } from "@/components/admin/AdminUsageContext";
 import { Avatar } from "./DataDisplay";
 
 const ADMIN_NAV = [
@@ -26,6 +28,7 @@ const ADMIN_NAV = [
   { href: "/admin/categories", label: "Categories", icon: Tags },
   { href: "/admin/applications", label: "Applications", icon: ClipboardList },
   { href: "/admin/users", label: "Users", icon: Users },
+  { href: "/admin/limits", label: "Storage & Limits", icon: HardDrive },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
@@ -38,6 +41,7 @@ export interface AdminShellProps {
 export function AdminShell({ title, actions, children }: AdminShellProps) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const maxUsagePercent = useAdminUsagePercent();
 
   const isActive = (href: string, exact?: boolean) => {
     if (exact) return pathname === href;
@@ -49,24 +53,43 @@ export function AdminShell({ title, actions, children }: AdminShellProps) {
       {ADMIN_NAV.map((item) => {
         const Icon = item.icon;
         const active = isActive(item.href, item.exact);
+        const isHighUsageAlert =
+          item.href === "/admin/limits" && maxUsagePercent >= 70;
         return (
           <li key={item.href}>
             <Link
               href={item.href}
               onClick={onNavigate}
               className={cn(
-                "flex min-h-11 items-center gap-3 rounded-sm px-3 py-2 ds-small font-medium transition-colors",
-                active
+                "flex min-h-11 items-center justify-between gap-2 rounded-sm px-3 py-2 ds-small font-medium transition-colors",
+                isHighUsageAlert
+                  ? active
+                    ? "bg-error-bg text-error font-semibold border border-error/30"
+                    : "bg-error-bg/70 text-error font-semibold hover:bg-error-bg"
+                  : active
                   ? "bg-primary-100 text-navy font-semibold"
                   : "text-text-muted hover:bg-primary-50 hover:text-navy"
               )}
             >
-              <Icon
-                size={18}
-                className={active ? "text-primary-500" : "text-text-subtle"}
-                aria-hidden="true"
-              />
-              <span>{item.label}</span>
+              <span className="flex items-center gap-3 min-w-0">
+                <Icon
+                  size={18}
+                  className={
+                    isHighUsageAlert
+                      ? "text-error"
+                      : active
+                      ? "text-primary-500"
+                      : "text-text-subtle"
+                  }
+                  aria-hidden="true"
+                />
+                <span className="truncate">{item.label}</span>
+              </span>
+              {isHighUsageAlert && (
+                <span className="shrink-0 rounded-pill bg-error px-2 py-0.5 text-[11px] font-bold text-surface">
+                  {Math.round(maxUsagePercent)}%
+                </span>
+              )}
             </Link>
           </li>
         );

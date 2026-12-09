@@ -9,6 +9,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserWithProfile } from "@/lib/auth/session.server";
 import type {
   AdminApplication,
+  AdminAttachmentItem,
+  AdminStorageUsage,
   AdminUserDetail,
   AdminUserDocument,
   AdminUserSummary,
@@ -718,4 +720,150 @@ export async function getAdminUserDetail(
     applications,
     documents,
   };
+}
+
+/* --------------------------------------------------------------------------
+   ADMIN STORAGE & USAGE LIMITS
+   -------------------------------------------------------------------------- */
+
+const FREE_STORAGE_LIMIT_BYTES = 1024 * 1024 * 1024; // 1 GB
+const FREE_DB_LIMIT_BYTES = 500 * 1024 * 1024; // 500 MB
+const FREE_MAU_LIMIT = 50_000;
+
+export async function getAdminUsageOverview(): Promise<AdminStorageUsage> {
+  const me = await getCurrentUserWithProfile();
+  if (!me || me.role !== "admin") {
+    return {
+      storageBytesUsed: 0,
+      storageLimitBytes: FREE_STORAGE_LIMIT_BYTES,
+      dbBytesUsed: null,
+      dbLimitBytes: FREE_DB_LIMIT_BYTES,
+      mauCount: 0,
+      mauLimit: FREE_MAU_LIMIT,
+      totalUsers: 0,
+      maxUsagePercent: 0,
+      serverNowMs: Date.now(),
+      tableCounts: {
+        profiles: 0,
+        services: 0,
+        categories: 0,
+        applications: 0,
+        documents: 0,
+      },
+    };
+  }
+
+  const admin = createAdminClient();
+  const [
+    { data: docSizes },
+    { count: profilesCount },
+    { count: servicesCount },
+    { count: categoriesCount },
+    { count: appsCount },
+    dbSizeRes,
+    authUsersRes,
+  ] = await Promise.all([
+    admin.from("application_documents").select("size_bytes"),
+    admin.from("profiles").select("*", { count: "exact", head: true }),
+    admin.from("services").select("*", { count: "exact", head: true }),
+    admin.from("categories").select("*", { count: "exact", head: true }),
+    admin.from("applications").select("*", { count: "exact", head: true }),
+    admin.rpc("get_database_size_bytes"),
+    admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+  ]);
+
+  const storageBytesUsed = (docSizes ?? []).reduce(
+    (sum, r) => sum + Number(r.size_bytes ?? 0),
+    0
+  );
+  const documentsCount = docSizes?.length ?? 0;
+
+  const dbBytesUsed =
+    !dbSizeRes.error && typeof dbSizeRes.data === "number"
+      ? dbSizeRes.data
+      : !dbSizeRes.error && dbSizeRes.data !== null
+      ? Number(dbSizeRes.data)
+      : null;
+
+  const serverNowMs = Date.now();
+  const thirtyDaysAgoMs = serverNowMs - 30 * 24 * 60 * 60 * 1000;
+  const authUsers = authUsersRes.data?.users ?? [];
+  const mauCount = authUsers.filter((u) => {
+    const lastSignIn = u.last_sign_in_at ? Date.parse(u.last_sign_in_at) : 0;
+    return lastSignIn >= thirtyDaysAgoMs;
+  }).length;
+
+  const storagePct = (storageBytesUsed / FREE_STORAGE_LIMIT_BYTES) * 100;
+  const dbPct =
+    dbBytesUsed !== null ? (dbBytesUsed / FREE_DB_LIMIT_BYTES) * 100 : 0;
+  const mauPct = (mauCount / FREE_MAU_LIMIT) * 100;
+  const maxUsagePercent = Math.max(storagePct, dbPct, mauPct);
+
+  return {
+    storageBytesUsed,
+    storageLimitBytes: FREE_STORAGE_LIMIT_BYTES,
+    dbBytesUsed,
+    dbLimitBytes: FREE_DB_LIMIT_BYTES,
+    mauCount,
+    mauLimit: FREE_MAU_LIMIT,
+    totalUsers: profilesCount ?? authUsers.length,
+    maxUsagePercent,
+    serverNowMs,
+    tableCounts: {
+      profiles: profilesCount ?? 0,
+      services: servicesCount ?? 0,
+      categories: categoriesCount ?? 0,
+      applications: appsCount ?? 0,
+      documents: documentsCount,
+    },
+  };
+}
+
+export async function getAdminAttachments(): Promise<AdminAttachmentItem[]> {
+  const me = await getCurrentUserWithProfile();
+  if (!me || me.role !== "admin") return [];
+
+  const admin = createAdminClient();
+  const [{ data: docs }, { data: apps }] = await Promise.all([
+    admin
+      .from("application_documents")
+      .select("*")
+      .order("uploaded_at", { ascending: false }),
+    admin
+      .from("applications")
+      .select("id, reference_no, applicant_name, service_name_snapshot, status"),
+  ]);
+
+  const appMap = new Map(
+    (apps ?? []).map((a) => [
+      String(a.id),
+      {
+        reference_no: String(a.reference_no ?? ""),
+        applicant_name: String(a.applicant_name ?? ""),
+        service_name_snapshot: String(a.service_name_snapshot ?? ""),
+        status: a.status as DbApplicationStatus,
+      },
+    ])
+  );
+
+  return (docs ?? []).map((d) => {
+    const app = appMap.get(String(d.application_id));
+    return {
+      id: String(d.id),
+      application_id: String(d.application_id),
+      service_document_id: d.service_document_id
+        ? String(d.service_document_id)
+        : null,
+      application_reference_no: app?.reference_no ?? "—",
+      applicant_name: app?.applicant_name ?? "Unknown",
+      service_name_snapshot: app?.service_name_snapshot ?? "Service",
+      application_status: app?.status ?? "submitted",
+      document_name_snapshot: String(d.document_name_snapshot ?? ""),
+      storage_path: String(d.storage_path ?? ""),
+      file_name: String(d.file_name ?? ""),
+      mime_type: String(d.mime_type ?? ""),
+      size_bytes: Number(d.size_bytes ?? 0),
+      uploaded_at: String(d.uploaded_at),
+    };
+  });
 }
