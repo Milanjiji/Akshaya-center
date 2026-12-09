@@ -13,6 +13,7 @@ import {
   Menu,
   Settings,
   Tags,
+  Users,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -24,6 +25,7 @@ const ADMIN_NAV = [
   { href: "/admin/services", label: "Services", icon: FolderKanban },
   { href: "/admin/categories", label: "Categories", icon: Tags },
   { href: "/admin/applications", label: "Applications", icon: ClipboardList },
+  { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 

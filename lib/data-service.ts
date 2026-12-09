@@ -5,8 +5,13 @@ import { CENTRE_CONFIG } from "@/config/centre";
 import { buildMapEmbedUrl } from "@/lib/maps";
 import { createPublicAnonClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getCurrentUserWithProfile } from "@/lib/auth/session.server";
 import type {
   AdminApplication,
+  AdminUserDetail,
+  AdminUserDocument,
+  AdminUserSummary,
   ApplicationDocument,
   Category,
   CenterSettings,
@@ -589,3 +594,128 @@ export async function getApplicationById(id: string): Promise<{
 }
 
 export type { DbApplicationStatus };
+
+/* --------------------------------------------------------------------------
+   ADMIN USER MANAGEMENT READS
+   -------------------------------------------------------------------------- */
+
+export async function getAdminUsers(params?: {
+  role?: "all" | "customer" | "admin";
+  query?: string;
+}): Promise<{
+  users: AdminUserSummary[];
+  counts: { all: number; customer: number; admin: number };
+}> {
+  const me = await getCurrentUserWithProfile();
+  if (!me || me.role !== "admin") {
+    return { users: [], counts: { all: 0, customer: 0, admin: 0 } };
+  }
+
+  const admin = createAdminClient();
+  const [{ data: profiles }, { data: apps }] = await Promise.all([
+    admin
+      .from("profiles")
+      .select("id, username, phone, full_name, role, created_at, updated_at")
+      .order("created_at", { ascending: false }),
+    admin.from("applications").select("user_id").neq("status", "draft"),
+  ]);
+
+  const appCountMap = new Map<string, number>();
+  (apps ?? []).forEach((a) => {
+    const uid = String(a.user_id);
+    appCountMap.set(uid, (appCountMap.get(uid) ?? 0) + 1);
+  });
+
+  const allUsers: AdminUserSummary[] = (profiles ?? []).map((p) => ({
+    id: String(p.id),
+    username: String(p.username ?? ""),
+    phone: String(p.phone ?? ""),
+    full_name: String(p.full_name ?? ""),
+    role: p.role === "admin" ? "admin" : "customer",
+    created_at: String(p.created_at),
+    updated_at: String(p.updated_at),
+    application_count: appCountMap.get(String(p.id)) ?? 0,
+  }));
+
+  const counts = {
+    all: allUsers.length,
+    customer: allUsers.filter((u) => u.role === "customer").length,
+    admin: allUsers.filter((u) => u.role === "admin").length,
+  };
+
+  let filtered = allUsers;
+  if (params?.role && params.role !== "all") {
+    filtered = filtered.filter((u) => u.role === params.role);
+  }
+  if (params?.query?.trim()) {
+    const term = params.query.trim().toLowerCase();
+    filtered = filtered.filter(
+      (u) =>
+        u.username.toLowerCase().includes(term) ||
+        u.full_name.toLowerCase().includes(term) ||
+        u.phone.toLowerCase().includes(term)
+    );
+  }
+
+  return { users: filtered, counts };
+}
+
+export async function getAdminUserDetail(
+  userId: string
+): Promise<AdminUserDetail | null> {
+  const me = await getCurrentUserWithProfile();
+  if (!me || me.role !== "admin") return null;
+
+  const admin = createAdminClient();
+  const { data: profile, error } = await admin
+    .from("profiles")
+    .select("id, username, phone, full_name, role, created_at, updated_at")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error || !profile) return null;
+
+  const { data: apps } = await admin
+    .from("applications")
+    .select("*")
+    .eq("user_id", userId)
+    .neq("status", "draft")
+    .order("updated_at", { ascending: false });
+
+  const applications = (apps ?? []) as AdminApplication[];
+  const appIds = applications.map((a) => a.id);
+  const appMap = new Map(applications.map((a) => [a.id, a]));
+
+  let documents: AdminUserDocument[] = [];
+  if (appIds.length > 0) {
+    const { data: docs } = await admin
+      .from("application_documents")
+      .select("*")
+      .in("application_id", appIds)
+      .order("uploaded_at", { ascending: false });
+
+    documents = (docs ?? []).map((d) => {
+      const parent = appMap.get(String(d.application_id));
+      return {
+        ...(d as ApplicationDocument),
+        application_reference_no: parent?.reference_no ?? "",
+        service_name_snapshot: parent?.service_name_snapshot ?? "",
+      };
+    });
+  }
+
+  return {
+    user: {
+      id: String(profile.id),
+      username: String(profile.username ?? ""),
+      phone: String(profile.phone ?? ""),
+      full_name: String(profile.full_name ?? ""),
+      role: profile.role === "admin" ? "admin" : "customer",
+      created_at: String(profile.created_at),
+      updated_at: String(profile.updated_at),
+      application_count: applications.length,
+    },
+    applications,
+    documents,
+  };
+}

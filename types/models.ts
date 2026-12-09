@@ -138,3 +138,25 @@ export interface CenterSettings {
   upiId: string;
   upiPayeeName: string;
 }
+
+export interface AdminUserSummary {
+  id: string;
+  username: string;
+  phone: string;
+  full_name: string;
+  role: "customer" | "admin";
+  created_at: string;
+  updated_at: string;
+  application_count: number;
+}
+
+export interface AdminUserDocument extends ApplicationDocument {
+  application_reference_no: string;
+  service_name_snapshot: string;
+}
+
+export interface AdminUserDetail {
+  user: AdminUserSummary;
+  applications: AdminApplication[];
+  documents: AdminUserDocument[];
+}
