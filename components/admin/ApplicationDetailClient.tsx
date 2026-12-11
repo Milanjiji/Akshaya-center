@@ -9,6 +9,7 @@ import {
   FileText,
   Lock,
   MessageSquare,
+  X,
 } from "lucide-react";
 import { DocumentLightbox } from "@/components/ui/DocumentLightbox";
 import {
@@ -26,7 +27,8 @@ import type {
 import { AdminShell } from "@/components/ui/AdminShell";
 import { ApplicationStatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Select, Textarea } from "@/components/ui/Input";
+import { FileUpload, Select, Textarea } from "@/components/ui/Input";
+import { createClient as createBrowserSupabase } from "@/lib/supabase/client";
 import { Alert, Toast } from "@/components/ui/Feedback";
 
 const STATUS_OPTIONS: Array<{ value: DbApplicationStatus; label: string }> = [
@@ -59,6 +61,8 @@ export function ApplicationDetailClient({
   );
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [responseFiles, setResponseFiles] = useState<File[]>([]);
+  const [responseFileError, setResponseFileError] = useState<string | null>(null);
   const [savedToast, setSavedToast] = useState(false);
 
   const [previewDoc, setPreviewDoc] = useState<{
@@ -71,6 +75,16 @@ export function ApplicationDetailClient({
     (service?.extra_fields ?? []).map((f) => [f.id, f.label_en])
   );
 
+  const customerDocuments = documents.filter((d) => d.source !== "admin");
+  const responseDocumentsByHistoryId = new Map<string, ApplicationDocument[]>();
+  documents
+    .filter((d) => d.source === "admin" && d.status_history_id)
+    .forEach((d) => {
+      const list = responseDocumentsByHistoryId.get(d.status_history_id!) ?? [];
+      list.push(d);
+      responseDocumentsByHistoryId.set(d.status_history_id!, list);
+    });
+
   const handleViewDocument = async (doc: ApplicationDocument) => {
     setLoadingDocId(doc.id);
     const res = await getSignedDocumentUrlAction(doc.storage_path);
@@ -82,25 +96,83 @@ export function ApplicationDetailClient({
     setPreviewDoc({ doc, signedUrl: res.url });
   };
 
+  const handleResponseFilesSelected = (files: File[]) => {
+    const MAX_BYTES = 10 * 1024 * 1024;
+    const oversized = files.find((f) => f.size > MAX_BYTES);
+    if (oversized) {
+      setResponseFileError(
+        `File too large (${formatFileSize(oversized.size)}): ${oversized.name}. Maximum 10 MB per file.`
+      );
+      return;
+    }
+    setResponseFileError(null);
+    setResponseFiles((prev) => [...prev, ...files]);
+  };
+
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
     setSaving(true);
     setSaveError(null);
-    const res = await updateApplicationStatusAction({
-      id: application.id,
-      status,
-      note_to_applicant: applicantNote,
-      internal_note: internalNote,
-    });
-    setSaving(false);
-    if (!res.ok) {
-      setSaveError(res.error ?? "Could not update status.");
-      return;
+
+    try {
+      const attachments: Array<{
+        storagePath: string;
+        fileName: string;
+        mimeType: string;
+        sizeBytes: number;
+      }> = [];
+
+      if (responseFiles.length > 0) {
+        const supabase = createBrowserSupabase();
+        for (const file of responseFiles) {
+          const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
+          const random = crypto.randomUUID().slice(0, 8);
+          const path = `${application.user_id}/${application.id}/responses/${random}.${ext}`;
+
+          const { error: upErr } = await supabase.storage
+            .from("application-documents")
+            .upload(path, file, {
+              contentType: file.type || "application/octet-stream",
+              upsert: false,
+            });
+
+          if (upErr) {
+            setSaveError(`Failed to upload ${file.name}. Please try again.`);
+            setSaving(false);
+            return;
+          }
+
+          attachments.push({
+            storagePath: path,
+            fileName: file.name,
+            mimeType: file.type || "application/octet-stream",
+            sizeBytes: file.size,
+          });
+        }
+      }
+
+      const res = await updateApplicationStatusAction({
+        id: application.id,
+        status,
+        note_to_applicant: applicantNote,
+        internal_note: internalNote,
+        attachments,
+      });
+      setSaving(false);
+      if (!res.ok) {
+        setSaveError(res.error ?? "Could not update status.");
+        return;
+      }
+      setResponseFiles([]);
+      setResponseFileError(null);
+      setSavedToast(true);
+      window.setTimeout(() => setSavedToast(false), 3000);
+      router.refresh();
+    } catch {
+      setSaving(false);
+      setSaveError("Something went wrong. Please try again.");
     }
-    setSavedToast(true);
-    window.setTimeout(() => setSavedToast(false), 3000);
-    router.refresh();
   };
 
   return (
@@ -186,12 +258,14 @@ export function ApplicationDetailClient({
             </section>
 
             <section className="rounded-lg border border-border bg-surface p-[var(--space-6)] space-y-4">
-              <h3 className="ds-h5 text-navy">Uploaded Documents</h3>
-              {documents.length === 0 ? (
+              <h3 className="ds-h5 text-navy">
+              Uploaded Documents ({customerDocuments.length})
+            </h3>
+              {customerDocuments.length === 0 ? (
                 <p className="ds-small text-text-muted">No documents attached.</p>
               ) : (
                 <ul className="divide-y divide-border">
-                  {documents.map((doc) => (
+                  {customerDocuments.map((doc) => (
                     <li
                       key={doc.id}
                       className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
@@ -242,6 +316,41 @@ export function ApplicationDetailClient({
                       </div>
                       {entry.note && (
                         <p className="ds-small text-text">{entry.note}</p>
+                      )}
+                      {(responseDocumentsByHistoryId.get(entry.id) ?? []).map(
+                        (doc) => (
+                          <div
+                            key={doc.id}
+                            className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-alt px-3 py-2"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <FileText
+                                size={16}
+                                className="text-primary-500 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <div className="min-w-0">
+                                <div className="ds-small font-medium text-navy truncate">
+                                  {doc.file_name}
+                                </div>
+                                <div className="ds-caption text-text-muted">
+                                  {formatFileSize(doc.size_bytes)}
+                                </div>
+                              </div>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline-pill"
+                              size="sm"
+                              loading={loadingDocId === doc.id}
+                              disabled={loadingDocId === doc.id}
+                              onClick={() => handleViewDocument(doc)}
+                            >
+                              <Eye size={14} aria-hidden="true" />
+                              <span>View</span>
+                            </Button>
+                          </div>
+                        )
                       )}
                     </li>
                   ))}
@@ -299,6 +408,56 @@ export function ApplicationDetailClient({
                   value={applicantNote}
                   onChange={(e) => setApplicantNote(e.target.value)}
                 />
+                <FileUpload
+                  label="Attach files for applicant"
+                  helperText="PDF or any file received from the department (max 10 MB each)"
+                  accept=""
+                  multiple
+                  disabled={saving}
+                  onFilesSelected={handleResponseFilesSelected}
+                />
+                {responseFileError && (
+                  <p className="ds-caption text-error">{responseFileError}</p>
+                )}
+                {responseFiles.length > 0 && (
+                  <ul className="space-y-1.5">
+                    {responseFiles.map((file, index) => (
+                      <li
+                        key={`${file.name}-${index}`}
+                        className="flex items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 py-2"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <FileText
+                            size={15}
+                            className="text-primary-500 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0">
+                            <span className="block ds-small font-medium text-navy truncate">
+                              {file.name}
+                            </span>
+                            <span className="block ds-caption text-text-muted">
+                              {formatFileSize(file.size)}
+                            </span>
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${file.name}`}
+                          disabled={saving}
+                          onClick={() =>
+                            setResponseFiles((prev) =>
+                              prev.filter((_, i) => i !== index)
+                            )
+                          }
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill border border-border bg-surface text-error cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <X size={14} aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               <div className="rounded-md border border-warning/30 bg-warning-bg/50 p-3 space-y-2">

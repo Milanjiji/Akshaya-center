@@ -675,6 +675,8 @@ export interface FileUploadProps {
   helperText?: string;
   accept?: string;
   disabled?: boolean;
+  multiple?: boolean;
+  onFilesSelected?: (files: File[]) => void;
 }
 
 export function FileUpload({
@@ -682,10 +684,22 @@ export function FileUpload({
   helperText = "PDF, JPG or PNG up to 5 MB",
   accept = ".pdf,.jpg,.jpeg,.png",
   disabled = false,
+  multiple = false,
+  onFilesSelected,
 }: FileUploadProps) {
   const id = useId();
   const [fileName, setFileName] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
+
+  const handleFiles = (files: FileList | File[] | null) => {
+    if (!files || files.length === 0) return;
+    const list = Array.from(files);
+    if (onFilesSelected) {
+      onFilesSelected(multiple ? list : list.slice(0, 1));
+      return;
+    }
+    setFileName(list[0].name);
+  };
 
   return (
     <FormField id={id} label={label} helperText={helperText}>
@@ -700,8 +714,7 @@ export function FileUpload({
           e.preventDefault();
           setDragActive(false);
           if (disabled) return;
-          const file = e.dataTransfer.files?.[0];
-          if (file) setFileName(file.name);
+          handleFiles(e.dataTransfer.files);
         }}
         className={cn(
           "flex flex-col items-center justify-center gap-2 rounded-md border border-dashed p-[var(--space-6)] text-center transition-colors duration-[var(--duration-fast)] cursor-pointer",
@@ -740,9 +753,10 @@ export function FileUpload({
           type="file"
           accept={accept}
           disabled={disabled}
+          multiple={multiple}
           onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) setFileName(file.name);
+            handleFiles(e.target.files);
+            e.target.value = "";
           }}
           className="sr-only"
         />

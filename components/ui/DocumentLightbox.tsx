@@ -3,15 +3,21 @@
 import React, { useEffect } from "react";
 import { Download, X } from "lucide-react";
 import { formatFileSize } from "@/lib/format";
-import type { ApplicationDocument } from "@/types/models";
 import { Button } from "./Button";
+
+type LightboxDocument = {
+  file_name: string;
+  document_name_snapshot: string;
+  mime_type: string;
+  size_bytes: number;
+};
 
 export function DocumentLightbox({
   doc,
   signedUrl,
   onClose,
 }: {
-  doc: ApplicationDocument;
+  doc: LightboxDocument;
   signedUrl: string;
   onClose: () => void;
 }) {
@@ -87,13 +93,26 @@ export function DocumentLightbox({
               title={doc.file_name}
               className="h-[80vh] w-[90vw] max-w-4xl rounded-md bg-surface"
             />
-          ) : (
+          ) : doc.mime_type.startsWith("image/") ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={signedUrl}
               alt={doc.file_name}
               className="max-h-[82vh] max-w-[92vw] rounded-md object-contain shadow-[var(--shadow-md)]"
             />
+          ) : (
+            <div className="rounded-md bg-surface px-[var(--space-8)] py-[var(--space-10)] text-center space-y-4 max-w-md">
+              <p className="ds-small font-semibold text-navy break-words">
+                {doc.file_name}
+              </p>
+              <p className="ds-caption text-text-muted">
+                Preview is not available for this file type.
+              </p>
+              <Button variant="primary" size="sm" onClick={handleDownload}>
+                <Download size={15} aria-hidden="true" />
+                <span>Download file</span>
+              </Button>
+            </div>
           )}
         </div>
       </div>

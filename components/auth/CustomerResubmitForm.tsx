@@ -96,7 +96,9 @@ export function CustomerResubmitForm({
   };
 
   const existingByReqDocId = new Map<string, ApplicationDocument>();
-  existingDocuments.forEach((d) => {
+  existingDocuments
+    .filter((d) => d.source !== "admin")
+    .forEach((d) => {
     if (d.service_document_id) {
       existingByReqDocId.set(d.service_document_id, d);
     } else if (d.document_name_snapshot === "Payment Screenshot") {

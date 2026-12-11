@@ -18,6 +18,7 @@ import type {
   Category,
   CenterSettings,
   CustomerApplication,
+  CustomerApplicationListItem,
   DbApplicationStatus,
   DocumentFormat,
   ExtraField,
@@ -365,7 +366,7 @@ export async function getServiceById(id: string): Promise<Service | null> {
    CUSTOMER APPLICATION READS (my_applications view excludes internal_note)
    -------------------------------------------------------------------------- */
 
-export async function getMyApplications(): Promise<CustomerApplication[]> {
+export async function getMyApplications(): Promise<CustomerApplicationListItem[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("my_applications")
@@ -374,7 +375,34 @@ export async function getMyApplications(): Promise<CustomerApplication[]> {
     .order("submitted_at", { ascending: false });
 
   if (error || !data) return [];
-  return data as CustomerApplication[];
+
+  const applications = data as CustomerApplication[];
+  if (applications.length === 0) return [];
+
+  const { data: centreDocuments } = await supabase
+    .from("application_documents")
+    .select(
+      "id, application_id, service_document_id, document_name_snapshot, storage_path, file_name, mime_type, size_bytes, uploaded_at, source, status_history_id"
+    )
+    .in(
+      "application_id",
+      applications.map((app) => app.id)
+    )
+    .eq("source", "admin")
+    .order("uploaded_at", { ascending: true });
+
+  const documentsByApplicationId = new Map<string, ApplicationDocument[]>();
+  (centreDocuments ?? []).forEach((doc) => {
+    const applicationId = String(doc.application_id);
+    const list = documentsByApplicationId.get(applicationId) ?? [];
+    list.push(doc as ApplicationDocument);
+    documentsByApplicationId.set(applicationId, list);
+  });
+
+  return applications.map((app) => ({
+    ...app,
+    centre_documents: documentsByApplicationId.get(app.id) ?? [],
+  }));
 }
 
 export async function getMyApplicationDetail(id: string): Promise<{
@@ -399,7 +427,7 @@ export async function getMyApplicationDetail(id: string): Promise<{
       supabase
         .from("application_documents")
         .select(
-          "id, application_id, service_document_id, document_name_snapshot, storage_path, file_name, mime_type, size_bytes, uploaded_at"
+          "id, application_id, service_document_id, document_name_snapshot, storage_path, file_name, mime_type, size_bytes, uploaded_at, source, status_history_id"
         )
         .eq("application_id", id)
         .order("uploaded_at", { ascending: true }),
@@ -864,6 +892,8 @@ export async function getAdminAttachments(): Promise<AdminAttachmentItem[]> {
       mime_type: String(d.mime_type ?? ""),
       size_bytes: Number(d.size_bytes ?? 0),
       uploaded_at: String(d.uploaded_at),
+      source: d.source === "admin" ? "admin" : "customer",
+      status_history_id: d.status_history_id ? String(d.status_history_id) : null,
     };
   });
 }

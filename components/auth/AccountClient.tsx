@@ -2,20 +2,34 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, Edit, LogOut, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Edit,
+  Eye,
+  FileText,
+  LogOut,
+  ShieldCheck,
+} from "lucide-react";
 import { CENTRE_CONFIG } from "@/config/centre";
 import { getRealFooterProps } from "@/config/footer";
 import { Locale, TRANSLATIONS } from "@/config/translations";
 import { logoutAction } from "@/app/actions/auth";
 import type { UserProfile } from "@/lib/auth/session.server";
-import type { CenterSettings, CustomerApplication } from "@/types/models";
+import type {
+  ApplicationDocument,
+  CenterSettings,
+  CustomerApplicationListItem,
+} from "@/types/models";
+import { getCustomerSignedDocumentUrlAction } from "@/app/actions/applications";
 import { maskIndianPhone } from "@/lib/auth/phone";
-import { formatIndiaDate, formatINR } from "@/lib/format";
+import { formatFileSize, formatIndiaDate, formatINR } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { ApplicationStatusBadge, SectionBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Heading, Text } from "@/components/ui/Typography";
-import { EmptyState } from "@/components/ui/Feedback";
+import { Alert, EmptyState } from "@/components/ui/Feedback";
+import { DocumentLightbox } from "@/components/ui/DocumentLightbox";
 import { Footer, MobileBottomBar, Navbar } from "@/components/ui/Navigation";
 
 export function AccountClient({
@@ -24,14 +38,35 @@ export function AccountClient({
   settings,
 }: {
   profile: UserProfile;
-  applications?: CustomerApplication[];
+  applications?: CustomerApplicationListItem[];
   settings?: CenterSettings;
 }) {
   const activeSettings = settings ?? CENTRE_CONFIG;
   const [locale, setLocale] = useState<Locale>("en");
+  const [previewDoc, setPreviewDoc] = useState<{
+    doc: ApplicationDocument;
+    signedUrl: string;
+  } | null>(null);
+  const [loadingDocId, setLoadingDocId] = useState<string | null>(null);
+  const [docError, setDocError] = useState<string | null>(null);
   const t = TRANSLATIONS[locale];
   const isMl = locale === "ml";
   const toggleLocale = () => setLocale((p) => (p === "en" ? "ml" : "en"));
+
+  const handleViewCentreDocument = async (doc: ApplicationDocument) => {
+    setLoadingDocId(doc.id);
+    setDocError(null);
+    const res = await getCustomerSignedDocumentUrlAction(
+      doc.application_id,
+      doc.storage_path
+    );
+    setLoadingDocId(null);
+    if (!res.ok || !res.url) {
+      setDocError(res.error ?? "Could not load document preview.");
+      return;
+    }
+    setPreviewDoc({ doc, signedUrl: res.url });
+  };
 
   return (
     <div
@@ -60,6 +95,11 @@ export function AccountClient({
       <main className="ds-container py-[var(--space-8)] sm:py-[var(--space-12)] space-y-[var(--space-8)]">
         <section className="rounded-lg bg-primary-50 p-[var(--space-6)] sm:p-[var(--space-8)] flex flex-col gap-[var(--space-4)] sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-2">
+            {docError && (
+              <div className="mb-4">
+                <Alert variant="error" title={docError} />
+              </div>
+            )}
             <SectionBadge>{t.auth.myApplications}</SectionBadge>
             <Heading as="h1" variant="h2">
               {t.auth.accountWelcome}, {profile.fullName || profile.username}
@@ -151,6 +191,46 @@ export function AccountClient({
                           <span>{app.note_to_applicant}</span>
                         </div>
                       )}
+
+                      {(app.centre_documents?.length ?? 0) > 0 && (
+                        <div className="rounded-sm border border-primary-200 bg-primary-50 px-3 py-2.5 space-y-2">
+                          <div className="ds-caption font-semibold text-primary-700">
+                            {isMl ? "കേന്ദ്രത്തിൽ നിന്നുള്ള രേഖകൾ" : "Documents from Akshaya Kendra"}
+                          </div>
+                          <ul className="space-y-2">
+                            {app.centre_documents!.map((doc) => (
+                              <li
+                                key={doc.id}
+                                className="flex items-center justify-between gap-3 rounded-sm border border-border bg-surface px-3 py-2"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-primary-50 text-primary-500">
+                                    <FileText size={16} aria-hidden="true" />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="ds-small font-medium text-navy truncate">
+                                      {doc.file_name}
+                                    </div>
+                                    <div className="ds-caption text-text-muted">
+                                      {formatFileSize(doc.size_bytes)}
+                                    </div>
+                                  </div>
+                                </div>
+                                <Button
+                                  variant="outline-pill"
+                                  size="sm"
+                                  loading={loadingDocId === doc.id}
+                                  disabled={loadingDocId === doc.id}
+                                  onClick={() => handleViewCentreDocument(doc)}
+                                >
+                                  <Eye size={14} aria-hidden="true" />
+                                  <span>View</span>
+                                </Button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-[var(--space-3)]">
@@ -186,6 +266,14 @@ export function AccountClient({
           onToggleLocale={toggleLocale}
         />
       </div>
+
+      {previewDoc && (
+        <DocumentLightbox
+          doc={previewDoc.doc}
+          signedUrl={previewDoc.signedUrl}
+          onClose={() => setPreviewDoc(null)}
+        />
+      )}
 
       <MobileBottomBar
         callLabel={t.mobileBar.call}

@@ -641,6 +641,13 @@ export function DesignSystemClient() {
                   placeholder="Lorem ipsum dolor sit amet..."
                 />
                 <FileUpload label="Document Upload" />
+                <FileUpload
+                  label="Multiple Files Upload"
+                  helperText="Any file type up to 10 MB each"
+                  accept=""
+                  multiple
+                  onFilesSelected={() => {}}
+                />
               </div>
             </ShowcaseBlock>
 

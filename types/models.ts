@@ -71,6 +71,8 @@ export interface Service {
   updated_at: string;
 }
 
+export type ApplicationDocumentSource = "customer" | "admin";
+
 export interface ApplicationDocument {
   id: string;
   application_id: string;
@@ -81,6 +83,8 @@ export interface ApplicationDocument {
   mime_type: string;
   size_bytes: number;
   uploaded_at: string;
+  source: ApplicationDocumentSource;
+  status_history_id: string | null;
 }
 
 export interface StatusHistoryEntry {
@@ -107,6 +111,10 @@ export interface CustomerApplication {
   submitted_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface CustomerApplicationListItem extends CustomerApplication {
+  centre_documents?: ApplicationDocument[];
 }
 
 export interface AdminApplication extends CustomerApplication {
@@ -194,4 +202,6 @@ export interface AdminAttachmentItem {
   mime_type: string;
   size_bytes: number;
   uploaded_at: string;
+  source: ApplicationDocumentSource;
+  status_history_id: string | null;
 }

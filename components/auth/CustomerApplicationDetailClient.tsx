@@ -48,6 +48,16 @@ export function CustomerApplicationDetailClient({
   const canEdit =
     application.status !== "completed" && application.status !== "rejected";
 
+  const customerDocuments = documents.filter((d) => d.source !== "admin");
+  const responseDocumentsByHistoryId = new Map<string, ApplicationDocument[]>();
+  documents
+    .filter((d) => d.source === "admin" && d.status_history_id)
+    .forEach((d) => {
+      const list = responseDocumentsByHistoryId.get(d.status_history_id!) ?? [];
+      list.push(d);
+      responseDocumentsByHistoryId.set(d.status_history_id!, list);
+    });
+
   const handleViewDocument = async (doc: ApplicationDocument) => {
     setLoadingDocId(doc.id);
     setDocError(null);
@@ -138,7 +148,7 @@ export function CustomerApplicationDetailClient({
       {canEdit && editing && (
         <CustomerResubmitForm
           application={application}
-          existingDocuments={documents}
+          existingDocuments={customerDocuments}
           extraFields={extraFields}
           requiredDocuments={requiredDocuments}
           settings={settings}
@@ -172,11 +182,11 @@ export function CustomerApplicationDetailClient({
           Uploaded Documents
         </Heading>
         {docError && <Alert variant="error" title={docError} />}
-        {documents.length === 0 ? (
+        {customerDocuments.length === 0 ? (
           <p className="ds-small text-text-muted">No documents attached.</p>
         ) : (
           <ul className="divide-y divide-border">
-            {documents.map((doc) => (
+            {customerDocuments.map((doc) => (
               <li
                 key={doc.id}
                 className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
@@ -227,6 +237,38 @@ export function CustomerApplicationDetailClient({
                   </span>
                 </div>
                 {entry.note && <p className="ds-small text-text">{entry.note}</p>}
+                {(responseDocumentsByHistoryId.get(entry.id) ?? []).map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="mt-2 flex items-center justify-between gap-3 rounded-md border border-border bg-surface-alt px-3 py-2"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FileText
+                        size={16}
+                        className="text-primary-500 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <div className="ds-small font-medium text-navy truncate">
+                          {doc.file_name}
+                        </div>
+                        <div className="ds-caption text-text-muted">
+                          {formatFileSize(doc.size_bytes)}
+                        </div>
+                      </div>
+                    </div>
+                    <Button
+                      variant="outline-pill"
+                      size="sm"
+                      loading={loadingDocId === doc.id}
+                      disabled={loadingDocId === doc.id}
+                      onClick={() => handleViewDocument(doc)}
+                    >
+                      <Eye size={14} aria-hidden="true" />
+                      <span>View</span>
+                    </Button>
+                  </div>
+                ))}
               </li>
             ))}
           </ol>

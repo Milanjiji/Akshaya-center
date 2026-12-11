@@ -243,6 +243,12 @@ export async function updateApplicationStatusAction(input: {
   status: DbApplicationStatus;
   note_to_applicant: string;
   internal_note: string;
+  attachments?: Array<{
+    storagePath: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+  }>;
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     const profile = await getCurrentUserWithProfile();
@@ -253,9 +259,13 @@ export async function updateApplicationStatusAction(input: {
     const supabase = await createClient();
     const { data: existing } = await supabase
       .from("applications")
-      .select("status")
+      .select("user_id, status")
       .eq("id", input.id)
       .maybeSingle();
+
+    if (!existing) {
+      return { ok: false, error: "Application not found." };
+    }
 
     const { error } = await supabase
       .from("applications")
@@ -271,14 +281,104 @@ export async function updateApplicationStatusAction(input: {
       return { ok: false, error: "Could not update application." };
     }
 
+    const attachments = input.attachments ?? [];
+
+    // Verify centre (govt response) files before recording them
+    if (attachments.length > 0) {
+      const expectedPrefix = `${existing.user_id}/${input.id}/responses/`;
+      const responsesFolder = `${existing.user_id}/${input.id}/responses`;
+      const { data: storedFiles, error: listErr } = await supabase.storage
+        .from("application-documents")
+        .list(responsesFolder, { limit: 100 });
+
+      if (listErr) {
+        return { ok: false, error: "Could not verify uploaded files." };
+      }
+
+      const storedNames = new Set((storedFiles ?? []).map((f) => f.name));
+      for (const file of attachments) {
+        if (!file.storagePath.startsWith(expectedPrefix)) {
+          return { ok: false, error: "Invalid file storage path." };
+        }
+        const filePart = file.storagePath.slice(expectedPrefix.length);
+        if (!storedNames.has(filePart)) {
+          return {
+            ok: false,
+            error: `Uploaded file missing in storage: ${file.fileName}`,
+          };
+        }
+        if (!file.sizeBytes || file.sizeBytes > 10485760) {
+          return { ok: false, error: `File too large: ${file.fileName}` };
+        }
+      }
+    }
+
+    // The status-change trigger writes a history entry when the status changed.
+    // Resolve that entry (or create one for note/attachment-only updates) so
+    // attached files can be linked to the exact timeline entry.
+    let historyEntryId: string | null = null;
+    const statusChanged = existing?.status !== input.status;
+    const hasNote = Boolean(input.note_to_applicant.trim());
+
+    if (statusChanged) {
+      const { data: latestEntry } = await supabase
+        .from("application_status_history")
+        .select("id")
+        .eq("application_id", input.id)
+        .order("changed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      historyEntryId = latestEntry?.id ?? null;
+    }
+
     // If status didn't change (so DB trigger didn't fire) but admin updated note, record in history
-    if (existing && existing.status === input.status && input.note_to_applicant.trim()) {
-      await supabase.from("application_status_history").insert({
-        application_id: input.id,
-        status: input.status,
-        note: input.note_to_applicant.trim(),
-        changed_by: profile.id,
-      });
+    if (existing && existing.status === input.status && (input.note_to_applicant.trim() || attachments.length > 0)) {
+      const note = hasNote
+        ? input.note_to_applicant.trim()
+        : `${attachments.length} file${attachments.length === 1 ? "" : "s"} received from the department.`;
+      const { data: createdEntry, error: histErr } = await supabase
+        .from("application_status_history")
+        .insert({
+          application_id: input.id,
+          status: input.status,
+          note,
+          changed_by: profile.id,
+        })
+        .select("id")
+        .single();
+
+      if (histErr) {
+        console.error("[updateApplicationStatusAction history]", histErr.message);
+        return { ok: false, error: "Could not save the status update timeline." };
+      }
+      historyEntryId = createdEntry?.id ?? null;
+    }
+
+    if (attachments.length > 0) {
+      if (!historyEntryId) {
+        return { ok: false, error: "Could not attach files. Please try again." };
+      }
+
+      const { error: docInsErr } = await supabase
+        .from("application_documents")
+        .insert(
+          attachments.map((file) => ({
+            application_id: input.id,
+            service_document_id: null,
+            document_name_snapshot: file.fileName,
+            storage_path: file.storagePath,
+            file_name: file.fileName,
+            mime_type: file.mimeType || "application/octet-stream",
+            size_bytes: file.sizeBytes,
+            source: "admin",
+            status_history_id: historyEntryId,
+          }))
+        );
+
+      if (docInsErr) {
+        console.error("[updateApplicationStatusAction files]", docInsErr.message);
+        return { ok: false, error: "Could not save attached files." };
+      }
     }
 
     revalidatePath("/admin");
@@ -414,7 +514,8 @@ export async function resubmitApplicationAction(input: {
         .from("application_documents")
         .delete()
         .in("id", input.replacedDocumentIds)
-        .eq("application_id", app.id);
+        .eq("application_id", app.id)
+        .eq("source", "customer");
     }
 
     if (input.newDocuments.length > 0) {
